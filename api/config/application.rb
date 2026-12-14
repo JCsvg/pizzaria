@@ -19,7 +19,7 @@ module Forno
     config.cache_store = :memory_store
     config.active_job.queue_adapter = Rails.env.test? ? :test : :async
     config.action_mailer.delivery_method = Rails.env.test? ? :test : :smtp
-    config.action_mailer.smtp_settings = { address: ENV.fetch('SMTP_HOST', 'localhost'), port: 1025 }
+    config.action_mailer.smtp_settings = { address: ENV.fetch('SMTP_HOST', 'localhost'), port: ENV.fetch('SMTP_PORT', '1025').to_i }
     config.middleware.insert_before 0, Rack::Cors do
       allow do
         origins ENV.fetch('WEB_ORIGIN', 'http://localhost:5174')
