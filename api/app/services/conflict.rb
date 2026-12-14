@@ -1,0 +1,2 @@
+class Conflict < StandardError
+end

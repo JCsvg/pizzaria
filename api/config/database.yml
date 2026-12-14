@@ -1,0 +1,8 @@
+default: &default
+  url: <%= ENV.fetch("DATABASE_URL") %>
+  pool: 12
+development: *default
+test:
+  <<: *default
+  url: <%= ENV.fetch("DATABASE_URL") %>_test
+production: *default
