@@ -25,9 +25,9 @@ A senha inicial dos perfis está em `DEMO_PASSWORD` no arquivo local. Consulte o
 
 ### Monte sua pizza
 
-Clique na foto ou em **Montar**. Escolha uma borda e marque os ingredientes que quiser. A borda tradicional já está no preço. O botão mostra o total para a quantidade escolhida.
+Clique na foto, no **+** ou em **Montar** na sugestão da casa. Escolha uma borda e marque os ingredientes que quiser. A borda tradicional já está no preço. O botão mostra o total para a quantidade escolhida.
 
-Uma Margherita de R$ 42,00 com borda de cheddar (R$ 9,00) e bacon (R$ 6,50) custa R$ 57,50. Se quiser outra sem bacon, monte uma segunda pizza. O carrinho agrupa apenas combinações iguais. O lápis permite editar uma delas.
+Uma Margherita de R$ 42,00 com borda de cheddar (R$ 9,00) e bacon (R$ 6,50) custa R$ 57,50. Se quiser outra sem bacon, monte uma segunda pizza. O carrinho agrupa apenas combinações iguais. No celular, toque em **Ver comanda**. O lápis permite editar uma delas.
 
 As opções vêm de [Extra](api/app/models/extra.rb). O carrinho envia apenas os códigos em `extra_ids`. O servidor recusa códigos inválidos, repetidos ou duas bordas e guarda a composição de cada item com os preços da compra. Ao repetir um favorito, o carrinho usa os preços atuais e avisa se uma combinação saiu do cardápio.
 
@@ -66,11 +66,11 @@ Exemplo de corpo para `POST /api/v1/orders` com `Authorization: Bearer <token>`.
 
 O carrinho e o token ficam em memória. Recarregar a página encerra a experiência local. O envio usa Active Job em memória, adequado para a demonstração. Para produção, use uma fila persistente.
 
-![Detalhe da interface](docs/detalhe.png)
+![Borda de cheddar e bacon na Margherita](docs/detalhe.png)
 
 <details><summary>Versão para celular</summary>
 
-<img src="docs/mobile.png" width="320" alt="Interface em 360 pixels">
+<img src="docs/mobile.png" width="320" alt="Montagem da pizza em 360 pixels">
 
 </details>
 
@@ -96,7 +96,9 @@ Considere a mudança pronta quando o fluxo principal e o caso de erro passarem, 
 Implementação de referência para estudo, desenvolvida com assistência de IA.
 
 
-## Fotografias
+## Fontes e fotografias
+
+[Lobster](web/fonts/OFL-lobster.txt) e [DM Serif Display](web/fonts/OFL-dmserifdisplay.txt) usam a licença SIL Open Font License 1.1.
 
 Fotos ilustrativas do Pexels, armazenadas em [web/assets](web/assets). Os ingredientes de cada pizza estão na descrição do cardápio.
 

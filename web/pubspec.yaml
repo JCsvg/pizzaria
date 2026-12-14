@@ -12,3 +12,10 @@ flutter:
   uses-material-design: true
   assets:
     - assets/
+  fonts:
+    - family: Lobster
+      fonts:
+        - asset: fonts/Lobster-Regular.ttf
+    - family: DMSerif
+      fonts:
+        - asset: fonts/DMSerifDisplay-Regular.ttf

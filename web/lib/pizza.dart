@@ -11,7 +11,7 @@ const photos = {
 };
 
 Widget photo(RowData pizza, {double height = 170}) => ClipRRect(
-  borderRadius: BorderRadius.circular(14),
+  borderRadius: BorderRadius.circular(4),
   child: Image.asset(
     "assets/${photos[pizza['name']] ?? 31596394}.jpg",
     fit: BoxFit.cover,
@@ -55,7 +55,11 @@ class _Customize extends State<Customize> {
                   Expanded(
                     child: Text(
                       widget.pizza['name'],
-                      style: Theme.of(context).textTheme.headlineSmall,
+                      style: const TextStyle(
+                        fontFamily: "DMSerif",
+                        fontSize: 28,
+                        color: Color(0xff154732),
+                      ),
                     ),
                   ),
                   IconButton(

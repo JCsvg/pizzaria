@@ -3,9 +3,10 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'cart.dart';
+import 'cantina.dart';
 import 'pizza.dart';
 
-const red = Color(0xffb33620), ink = Color(0xff30251f);
+const red = Color(0xffb32419), ink = Color(0xff30251f);
 const base = String.fromEnvironment(
   'API',
   defaultValue: 'http://localhost:3101/api/v1',
@@ -19,7 +20,7 @@ void main() => runApp(
         primary: red,
         surface: const Color(0xfffff0df),
       ),
-      scaffoldBackgroundColor: const Color(0xffffdfca),
+      scaffoldBackgroundColor: paper,
       textTheme: Typography.blackMountainView.apply(
         bodyColor: ink,
         displayColor: ink,
@@ -247,8 +248,10 @@ class _Store extends State<Store> {
   Widget title(String s, [double size = 26]) => Text(
     s,
     style: TextStyle(
+      fontFamily: "DMSerif",
+      color: basil,
       fontSize: size,
-      fontWeight: FontWeight.w800,
+      fontWeight: FontWeight.normal,
       letterSpacing: -.6,
     ),
   );
@@ -261,33 +264,68 @@ class _Store extends State<Store> {
     ),
     child: child,
   );
-  Widget pizza(RowData p) => box(
-    Column(
+  final ticket = GlobalKey();
+  Widget menuBoard(bool wide) {
+    final special = menu
+        .where((item) => item['name'] == 'Calabresa')
+        .firstOrNull;
+    final dishes = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        InkWell(onTap: team ? null : () => customize(p), child: photo(p)),
+        SizedBox(
+          width: double.infinity,
+          child: Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              title('Cardápio', 32),
+              const Text('8 FATIAS', style: labelStyle),
+            ],
+          ),
+        ),
+        const Text(
+          'Massa de longa fermentação',
+          style: TextStyle(color: basil),
+        ),
         const SizedBox(height: 12),
-        title(p['name'], 20),
-        Text(
-          p['description'],
-          style: const TextStyle(color: Color(0xff695e54), height: 1.5),
-        ),
-        const SizedBox(height: 14),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            title(money(p['price']), 18),
-            if (!team)
-              FilledButton.icon(
-                onPressed: () => customize(p),
-                icon: const Icon(Icons.add),
-                label: const Text('Montar'),
-              ),
-          ],
-        ),
+        const Divider(color: basil, thickness: 2, height: 2),
+        if (menu.isEmpty) const Text('Cardápio vazio'),
+        for (final item in menu)
+          MenuItemRow(pizza: item, onTap: team ? null : () => customize(item)),
       ],
-    ),
-  );
+    );
+    final order = KeyedSubtree(key: ticket, child: basket());
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (special != null) ...[
+          HouseSpecial(
+            pizza: special,
+            onTap: team ? null : () => customize(special),
+          ),
+          checks(),
+          const SizedBox(height: 25),
+        ],
+        if (team)
+          dishes
+        else if (wide)
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: dishes),
+              const SizedBox(width: 44),
+              SizedBox(width: 336, child: order),
+            ],
+          )
+        else ...[
+          dishes,
+          const SizedBox(height: 20),
+          order,
+        ],
+      ],
+    );
+  }
+
   String time(String s) {
     final d = DateTime.parse(s).toUtc().subtract(const Duration(hours: 3));
     return '${d.day}/${d.month} · ${d.toString().substring(11, 16)}';
@@ -340,16 +378,16 @@ class _Store extends State<Store> {
     );
   }
 
-  Widget basket() => box(
+  Widget basket() => Receipt(
     Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        title('Seu pedido', 22),
+        title('Sua comanda', 29),
         const Divider(height: 32),
         if (cart.lines.isEmpty) const Text('Escolha uma pizza para começar.'),
         for (final line in cart.lines) cartRow(line),
         const SizedBox(height: 24),
-        title('Retirada na loja', 16),
+        const Text('HORÁRIO DE RETIRADA', style: labelStyle),
         DropdownButton<int>(
           value: slot,
           hint: const Text('Selecione o horário'),
@@ -367,8 +405,9 @@ class _Store extends State<Store> {
           onChanged: (v) => setState(() => slot = v),
         ),
         const SizedBox(height: 20),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: [title('Subtotal', 17), title(money(cart.total(menu)), 20)],
         ),
         const SizedBox(height: 20),
@@ -539,6 +578,29 @@ class _Store extends State<Store> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
+    bottomNavigationBar:
+        page == 'Cardápio' &&
+            !team &&
+            cart.lines.isNotEmpty &&
+            MediaQuery.sizeOf(context).width < 940
+        ? SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.all(10),
+              child: FilledButton.icon(
+                onPressed: () {
+                  final target = ticket.currentContext;
+                  if (target != null)
+                    Scrollable.ensureVisible(
+                      target,
+                      duration: const Duration(milliseconds: 300),
+                    );
+                },
+                icon: const Icon(Icons.receipt_long),
+                label: Text('Ver comanda  ·  ${money(cart.total(menu))}'),
+              ),
+            ),
+          )
+        : null,
     body: SafeArea(
       child: SingleChildScrollView(
         child: Center(
@@ -548,68 +610,89 @@ class _Store extends State<Store> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Wrap(
-                  spacing: 10,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    const Icon(
-                      Icons.local_fire_department,
-                      color: red,
-                      size: 36,
-                    ),
-                    title("Papa's Pizza", 30),
-                    const SizedBox(width: 24),
-                    for (final p in [
-                      'Cardápio',
-                      if (team) 'Cozinha',
-                      if (admin) ...['Pizzas', 'Horários', 'Equipe'],
-                      if (!team && user != null) ...['Pedidos', 'Favoritos'],
-                    ])
-                      TextButton(onPressed: () => go(p), child: Text(p)),
-                    if (user == null) ...[
-                      OutlinedButton(
-                        onPressed: () => login(true),
-                        child: const Text('Criar conta'),
-                      ),
-                      FilledButton(
-                        onPressed: login,
-                        child: const Text('Entrar'),
-                      ),
-                    ] else ...[
-                      if (user!['confirmed_at'] == null) ...[
-                        TextButton(
-                          onPressed: confirm,
-                          child: const Text('Confirmar e-mail'),
+                checks(),
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      runSpacing: 6,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        const Text(
+                          "Papa's Pizza",
+                          style: TextStyle(
+                            color: tomato,
+                            fontFamily: 'Lobster',
+                            fontSize: 44,
+                          ),
                         ),
-                        TextButton(
-                          onPressed: () => act(() async {
-                            await api('auth/confirmation/resend', 'POST', {
-                              'email': email,
-                            });
-                            tell('Confira o e-mail');
-                          }),
-                          child: const Text('Reenviar'),
+                        Wrap(
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          spacing: 8,
+                          children: [
+                            for (final p in [
+                              'Cardápio',
+                              if (team) 'Cozinha',
+                              if (admin) ...['Pizzas', 'Horários', 'Equipe'],
+                              if (!team && user != null) ...[
+                                'Pedidos',
+                                'Favoritos',
+                              ],
+                            ])
+                              TextButton(
+                                onPressed: () => go(p),
+                                child: Text(p),
+                              ),
+                            if (user == null) ...[
+                              OutlinedButton(
+                                onPressed: () => login(true),
+                                child: const Text('Criar conta'),
+                              ),
+                              FilledButton(
+                                onPressed: login,
+                                child: const Text('Entrar'),
+                              ),
+                            ] else ...[
+                              if (user!['confirmed_at'] == null) ...[
+                                TextButton(
+                                  onPressed: confirm,
+                                  child: const Text('Confirmar e-mail'),
+                                ),
+                                TextButton(
+                                  onPressed: () => act(() async {
+                                    await api(
+                                      'auth/confirmation/resend',
+                                      'POST',
+                                      {'email': email},
+                                    );
+                                    tell('Confira o e-mail');
+                                  }),
+                                  child: const Text('Reenviar'),
+                                ),
+                              ],
+                              TextButton(
+                                onPressed: () => act(() async {
+                                  await api('auth/logout', 'DELETE');
+                                  user = null;
+                                  token = '';
+                                  page = 'Cardápio';
+                                }),
+                                child: const Text('Sair'),
+                              ),
+                            ],
+                          ],
                         ),
                       ],
-                      TextButton(
-                        onPressed: () => act(() async {
-                          await api('auth/logout', 'DELETE');
-                          user = null;
-                          token = '';
-                          page = 'Cardápio';
-                        }),
-                        child: const Text('Sair'),
-                      ),
-                    ],
-                  ],
-                ),
-                const Divider(height: 42),
-                title(page == 'Cardápio' ? 'Pizzas da casa' : page, 34),
-                if (page == 'Cardápio')
-                  const Text(
-                    'Massa de longa fermentação   •   8 fatias   •   Somente retirada',
+                    ),
                   ),
-                const SizedBox(height: 24),
+                ),
+                if (page != 'Cardápio')
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 18),
+                    child: title(page, 36),
+                  ),
                 if (loading)
                   const LinearProgressIndicator()
                 else if (failure != null)
@@ -618,36 +701,7 @@ class _Store extends State<Store> {
                     child: Text('$failure · Tentar novamente'),
                   )
                 else if (page == 'Cardápio')
-                  LayoutBuilder(
-                    builder: (_, c) {
-                      final wide = c.maxWidth > 940;
-                      final w = c.maxWidth - (wide && !team ? 350 : 0);
-                      final cards = SizedBox(
-                        width: w,
-                        child: Wrap(
-                          spacing: 16,
-                          runSpacing: 16,
-                          children: [
-                            if (menu.isEmpty) const Text('Cardápio vazio'),
-                            for (final p in menu)
-                              SizedBox(
-                                width: w > 610 ? (w - 16) / 2 : w,
-                                child: pizza(p),
-                              ),
-                          ],
-                        ),
-                      );
-                      return Wrap(
-                        spacing: 24,
-                        runSpacing: 20,
-                        children: [
-                          cards,
-                          if (!team)
-                            SizedBox(width: wide ? 326 : w, child: basket()),
-                        ],
-                      );
-                    },
-                  )
+                  LayoutBuilder(builder: (_, c) => menuBoard(c.maxWidth >= 900))
                 else ...[
                   if (page == 'Cozinha')
                     DropdownButton<String>(
