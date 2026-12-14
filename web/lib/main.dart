@@ -14,8 +14,12 @@ void main() => runApp(
   MaterialApp(
     debugShowCheckedModeBanner: false,
     theme: ThemeData(
-      colorScheme: ColorScheme.fromSeed(seedColor: red, primary: red),
-      scaffoldBackgroundColor: const Color(0xfffaf6ed),
+      colorScheme: ColorScheme.fromSeed(
+        seedColor: red,
+        primary: red,
+        surface: const Color(0xfffff0df),
+      ),
+      scaffoldBackgroundColor: const Color(0xffffdfca),
       textTheme: Typography.blackMountainView.apply(
         bodyColor: ink,
         displayColor: ink,
@@ -108,6 +112,10 @@ class _Store extends State<Store> {
       if (page != current) return;
       if (current == 'Cardápio') {
         menu = result;
+        final count = cart.lines.length;
+        cart.lines.removeWhere((line) => !cart.available(line, menu));
+        if (cart.lines.length < count)
+          tell('Um sabor ou adicional indisponível foi removido.');
         slots = await list('pickup_slots');
         if (!slots.any((s) => s['id'] == slot && s['remaining'] > 0))
           slot = null;
@@ -247,9 +255,9 @@ class _Store extends State<Store> {
   Widget box(Widget child) => Container(
     padding: const EdgeInsets.all(18),
     decoration: BoxDecoration(
-      color: Colors.white,
+      color: const Color(0xfffff0df),
       borderRadius: BorderRadius.circular(20),
-      border: Border.all(color: const Color(0xffece4d9)),
+      border: Border.all(color: const Color(0xffefbda0)),
     ),
     child: child,
   );
@@ -257,12 +265,7 @@ class _Store extends State<Store> {
     Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Center(
-          child: CustomPaint(
-            size: const Size.square(128),
-            painter: PizzaArt(p['id']),
-          ),
-        ),
+        InkWell(onTap: team ? null : () => customize(p), child: photo(p)),
         const SizedBox(height: 12),
         title(p['name'], 20),
         Text(
@@ -276,9 +279,9 @@ class _Store extends State<Store> {
             title(money(p['price']), 18),
             if (!team)
               FilledButton.icon(
-                onPressed: () => setState(() => cart.change(p['id'], 1)),
+                onPressed: () => customize(p),
                 icon: const Icon(Icons.add),
-                label: const Text('Adicionar'),
+                label: const Text('Montar'),
               ),
           ],
         ),
@@ -290,33 +293,61 @@ class _Store extends State<Store> {
     return '${d.day}/${d.month} · ${d.toString().substring(11, 16)}';
   }
 
+  Future<void> customize(RowData pizza, [Line? previous]) async {
+    final line = await showDialog<Line>(
+      context: context,
+      builder: (_) => Customize(pizza, initial: previous),
+    );
+    if (!mounted || line == null) return;
+    setState(() {
+      if (previous != null) cart.lines.remove(previous);
+      cart.add(line);
+    });
+    tell(previous == null ? 'Pizza adicionada ao pedido' : 'Pedido atualizado');
+  }
+
+  Widget cartRow(Line line) {
+    final p = menu.firstWhere((p) => p['id'] == line.id);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(child: title(p['name'], 16)),
+            IconButton(
+              tooltip: 'Editar',
+              onPressed: () => customize(p, line),
+              icon: const Icon(Icons.edit_outlined),
+            ),
+          ],
+        ),
+        for (final o in line.extras(p)) Text("+ ${o['name']}"),
+        Row(
+          children: [
+            for (final n in [-1, 1]) ...[
+              IconButton(
+                onPressed: () => setState(() => cart.change(line, n)),
+                icon: Icon(n == 1 ? Icons.add : Icons.remove),
+              ),
+              if (n < 0) Text('${line.quantity}'),
+            ],
+            const Spacer(),
+            Text(money(line.unit(p) * line.quantity)),
+          ],
+        ),
+        const Divider(),
+      ],
+    );
+  }
+
   Widget basket() => box(
     Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         title('Seu pedido', 22),
         const Divider(height: 32),
-        if (cart.counts.isEmpty) const Text('Escolha uma pizza para começar.'),
-        for (final p in menu.where((p) => cart.counts.containsKey(p['id'])))
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              title(p['name'], 16),
-              Row(
-                children: [
-                  for (final n in [-1, 1]) ...[
-                    IconButton(
-                      onPressed: () => setState(() => cart.change(p['id'], n)),
-                      icon: Icon(n == 1 ? Icons.add : Icons.remove),
-                    ),
-                    if (n < 0) Text('${cart.counts[p['id']]}'),
-                  ],
-                  const Spacer(),
-                  Text(money(p['price'] * cart.counts[p['id']])),
-                ],
-              ),
-            ],
-          ),
+        if (cart.lines.isEmpty) const Text('Escolha uma pizza para começar.'),
+        for (final line in cart.lines) cartRow(line),
         const SizedBox(height: 24),
         title('Retirada na loja', 16),
         DropdownButton<int>(
@@ -342,7 +373,7 @@ class _Store extends State<Store> {
         ),
         const SizedBox(height: 20),
         FilledButton(
-          onPressed: cart.counts.isEmpty || slot == null
+          onPressed: cart.lines.isEmpty || slot == null
               ? null
               : () => user == null
                     ? login()
@@ -351,7 +382,7 @@ class _Store extends State<Store> {
                           'pickup_slot_id': slot,
                           'items': cart.items,
                         });
-                        cart.counts.clear();
+                        cart.lines.clear();
                         page = 'Pedidos';
                         tell('Pedido confirmado!');
                       }),
@@ -449,7 +480,9 @@ class _Store extends State<Store> {
           ),
           Text(o['code']),
           for (final i in o['items'])
-            Text("${i['quantity']} × ${i['name']} · ${money(i['price'])}"),
+            Text(
+              "${i['quantity']} × ${i['name']} · ${money(i['price'])}${options(i).isEmpty ? '' : '\n+ ${additions(i)}'}",
+            ),
           title(money(o['total']), 18),
           Wrap(
             children: [
@@ -485,7 +518,7 @@ class _Store extends State<Store> {
                   onPressed: () => act(() async {
                     menu = await list('pizzas');
                     if (cart.repeat(o['items'], menu))
-                      tell('Pizzas indisponíveis foram ignoradas');
+                      tell('Combinações indisponíveis foram ignoradas');
                     page = 'Cardápio';
                   }),
                   child: const Text('Repetir'),
@@ -524,7 +557,7 @@ class _Store extends State<Store> {
                       color: red,
                       size: 36,
                     ),
-                    title('Forno', 30),
+                    title("Papa's Pizza", 30),
                     const SizedBox(width: 24),
                     for (final p in [
                       'Cardápio',

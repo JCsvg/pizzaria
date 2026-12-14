@@ -6,6 +6,35 @@ import 'package:http/testing.dart';
 import 'package:http/http.dart';
 
 void main() {
+  test('separa combinações e recalcula o favorito com o preço atual', () {
+    final cart = Cart();
+    final pizza = <String, dynamic>{
+      'id': 1,
+      'price': 4200,
+      'extras': [
+        {'id': 'bacon', 'price': 650},
+      ],
+    };
+    cart.add(Line(1, {}, 1));
+    cart.add(Line(1, {'bacon'}, 1));
+    cart.add(Line(1, {'bacon'}, 1));
+    expect(cart.lines.length, 2);
+    expect(cart.total([pizza]), 13900);
+    expect(cart.items.last['extra_ids'], ['bacon']);
+    cart.repeat(
+      [
+        {
+          'pizza_id': 1,
+          'quantity': 1,
+          'extras': [
+            {'id': 'bacon', 'price': 100},
+          ],
+        },
+      ],
+      [pizza],
+    );
+    expect(cart.total([pizza]), 4850);
+  });
   test('repetir usa preços atuais e ignora sabores retirados', () {
     final cart = Cart();
     final menu = <RowData>[
@@ -19,7 +48,7 @@ void main() {
       isTrue,
     );
     expect(money(cart.total(menu)), 'R\$ 82,50');
-    cart.change(1, -2);
+    cart.change(cart.lines.single, -2);
     expect(cart.items, isEmpty);
   });
   testWidgets('exibe cardápio e valida login vazio', (tester) async {
