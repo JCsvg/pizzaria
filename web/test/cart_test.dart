@@ -1,0 +1,43 @@
+import 'package:forno/cart.dart';
+import 'package:forno/main.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/testing.dart';
+import 'package:http/http.dart';
+
+void main() {
+  test('repetir usa preços atuais e ignora sabores retirados', () {
+    final cart = Cart();
+    final menu = <RowData>[
+      {'id': 1, 'price': 4125},
+    ];
+    expect(
+      cart.repeat([
+        {'pizza_id': 1, 'quantity': 2},
+        {'pizza_id': 2, 'quantity': 1},
+      ], menu),
+      isTrue,
+    );
+    expect(money(cart.total(menu)), 'R\$ 82,50');
+    cart.change(1, -2);
+    expect(cart.items, isEmpty);
+  });
+  testWidgets('exibe cardápio e valida login vazio', (tester) async {
+    final client = MockClient(
+      (r) async => Response(
+        r.url.path.endsWith('pizzas')
+            ? '[{"id":1,"name":"Roma","description":"Tomate","price":4200}]'
+            : '[]',
+        200,
+      ),
+    );
+    await tester.pumpWidget(MaterialApp(home: Store(client)));
+    await tester.pumpAndSettle();
+    expect(find.text('Roma'), findsOneWidget);
+    await tester.tap(find.text('Entrar'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Confirmar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Preencha este campo'), findsNWidgets(2));
+  });
+}

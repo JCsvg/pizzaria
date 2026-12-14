@@ -53,7 +53,7 @@ ActiveRecord::Schema[8.1].define(version: 1) do
     t.index ["code"], name: "index_orders_on_code", unique: true
     t.index ["pickup_slot_id"], name: "index_orders_on_pickup_slot_id"
     t.index ["user_id"], name: "index_orders_on_user_id"
-    t.check_constraint "total >= 0 AND (status::text = ANY (ARRAY['confirmed'::character varying, 'preparing'::character varying, 'ready'::character varying, 'picked_up'::character varying, 'cancelled'::character varying]::text[]))"
+    t.check_constraint "total >= 0 AND (status::text = ANY (ARRAY['confirmed'::character varying::text, 'preparing'::character varying::text, 'ready'::character varying::text, 'picked_up'::character varying::text, 'cancelled'::character varying::text]))"
   end
 
   create_table "pickup_slots", force: :cascade do |t|
@@ -84,7 +84,7 @@ ActiveRecord::Schema[8.1].define(version: 1) do
     t.string "code_digest"
     t.integer "attempts", default: 0, null: false
     t.index "lower((email)::text)", name: "index_users_on_lower_email", unique: true
-    t.check_constraint "role::text = ANY (ARRAY['client'::character varying, 'staff'::character varying, 'admin'::character varying]::text[])"
+    t.check_constraint "role::text = ANY (ARRAY['client'::character varying::text, 'staff'::character varying::text, 'admin'::character varying::text])"
   end
 
   add_foreign_key "auth_tokens", "users"

@@ -14,7 +14,7 @@ class ApplicationController < ActionController::API
 
   private
 
-  def problem(status, message, code = Rack::Utils::HTTP_STATUS_CODES[status].parameterize(separator: '_'))
+  def problem(status, message, code = Rack::Utils::HTTP_STATUS_CODES[status].downcase.tr(' ', '_'))
     render json: { error: { code: code, message: message, details: {} } }, status: status
   end
 
