@@ -69,4 +69,30 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Preencha este campo'), findsNWidgets(2));
   });
+  testWidgets('abre a comanda pelo atalho no celular', (tester) async {
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final client = MockClient(
+      (r) async => Response(
+        r.url.path.endsWith('pizzas')
+            ? '[{"id":1,"name":"Calabresa","description":"Cebola","price":4600}]'
+            : '[]',
+        200,
+      ),
+    );
+    await tester.pumpWidget(MaterialApp(home: Store(client)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('Montar por'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('Adicionar ·'));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('Ver comanda'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sua comanda').hitTestable(), findsOneWidget);
+    expect(find.textContaining(r'Ver comanda  ·  R$ 46,00'), findsOneWidget);
+  });
 }
