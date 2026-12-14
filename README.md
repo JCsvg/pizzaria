@@ -1,10 +1,10 @@
-# Forno | Pizzaria
+# Papa's Pizza
 
 Escolha os sabores, reserve um horário de retirada e acompanhe o pedido até o balcão.
 
 Ruby 4.0.10, Rails 8.1, Flutter Web 3.47.4 e PostgreSQL 17.
 
-![Tela inicial de Forno | Pizzaria](docs/inicio.png)
+![Tela inicial de Papa's Pizza](docs/inicio.png)
 
 ## Execução com Docker
 
@@ -22,6 +22,14 @@ Abra [localhost:8101](http://localhost:8101). Aguarde as migrações e os dados 
 A senha inicial dos perfis está em `DEMO_PASSWORD` no arquivo local. Consulte os e-mails no [Mailpit](http://localhost:8201). Nenhuma mensagem sai para a internet.
 
 ## Guia de uso e leitura do código
+
+### Monte sua pizza
+
+Clique na foto ou em **Montar**. Escolha uma borda e marque os ingredientes que quiser. A borda tradicional já está no preço. O botão mostra o total para a quantidade escolhida.
+
+Uma Margherita de R$ 42,00 com borda de cheddar (R$ 9,00) e bacon (R$ 6,50) custa R$ 57,50. Se quiser outra sem bacon, monte uma segunda pizza. O carrinho agrupa apenas combinações iguais. O lápis permite editar uma delas.
+
+As opções vêm de [Extra](api/app/models/extra.rb). O carrinho envia apenas os códigos em `extra_ids`. O servidor recusa códigos inválidos, repetidos ou duas bordas e guarda a composição de cada item com os preços da compra. Ao repetir um favorito, o carrinho usa os preços atuais e avisa se uma combinação saiu do cardápio.
 
 ### Da escolha à retirada
 
@@ -51,7 +59,7 @@ A senha inicial dos perfis está em `DEMO_PASSWORD` no arquivo local. Consulte o
 Exemplo de corpo para `POST /api/v1/orders` com `Authorization: Bearer <token>`.
 
 ```json
-{"pickup_slot_id":1,"items":[{"pizza_id":1,"quantity":2}]}
+{"pickup_slot_id":1,"items":[{"pizza_id":1,"quantity":2,"extra_ids":["cheddar","bacon"]}]}
 ```
 
 [Rotas](api/config/routes.rb) · [Autenticação](api/app/controllers/sessions_controller.rb) · [Estados](api/app/models/order.rb) · [Testes da API](api/test/store_test.rb) · [Testes Flutter](web/test/cart_test.dart)
@@ -86,3 +94,10 @@ Abra uma issue com o comportamento esperado. Crie uma branch como `feat/3-filtro
 Considere a mudança pronta quando o fluxo principal e o caso de erro passarem, a documentação refletir a interface e as verificações do [CI](.github/workflows/ci.yml) estiverem verdes.
 
 Implementação de referência para estudo, desenvolvida com assistência de IA.
+
+
+## Fotografias
+
+Fotos ilustrativas do Pexels, armazenadas em [web/assets](web/assets). Os ingredientes de cada pizza estão na descrição do cardápio.
+
+[Margherita](https://www.pexels.com/photo/delicious-margherita-pizza-with-fresh-toppings-31596394/) · [Calabresa](https://www.pexels.com/photo/delicious-pepperoni-pizza-with-fresh-basil-31450870/) · [Quatro queijos](https://www.pexels.com/photo/a-close-up-of-a-pizza-with-cheese-16022890/) · [Portuguesa](https://www.pexels.com/photo/pizza-with-egg-photo-845812/) · [Funghi](https://www.pexels.com/photo/close-up-photo-of-a-pizza-with-mushroom-slices-9514262/) · [Napolitana](https://www.pexels.com/photo/close-up-of-a-pizza-with-tomatoes-and-basil-6223177/)
