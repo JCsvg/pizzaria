@@ -4,7 +4,7 @@ class StoreController < ApplicationController
   before_action(except: %i[queue advance pizzas slots]) { allow_roles('client') }
 
   def pizzas
-    render json: Pizza.where(available: true).order(:id)
+    render json: Pizza.where(available: true).order(:id).map { |p| p.attributes.merge(extras: Extra::MENU) }
   end
 
   def slots

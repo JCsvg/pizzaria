@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 1) do
+ActiveRecord::Schema[8.1].define(version: 2) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -37,6 +37,7 @@ ActiveRecord::Schema[8.1].define(version: 1) do
     t.bigint "pizza_id", null: false
     t.integer "quantity", null: false
     t.integer "price", null: false
+    t.jsonb "extras", default: [], null: false
     t.index ["order_id"], name: "index_order_items_on_order_id"
     t.index ["pizza_id"], name: "index_order_items_on_pizza_id"
     t.check_constraint "quantity > 0 AND price >= 0"

@@ -13,7 +13,9 @@ class Checkout
         pizza = Pizza.find(row[:pizza_id])
         raise ArgumentError unless pizza.available
 
-        purchase.order_items.build(pizza: pizza, price: pizza.price, quantity: row[:quantity])
+        extras = Extra.select_for(row.fetch(:extra_ids, []))
+        unit_price = pizza.price + extras.sum { |extra| extra[:price] }
+        purchase.order_items.build(pizza: pizza, price: unit_price, quantity: row[:quantity], extras: extras)
       end
       purchase.total = purchase.order_items.sum { |i| i.price * i.quantity }
       purchase.save!

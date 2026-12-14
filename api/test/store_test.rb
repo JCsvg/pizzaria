@@ -28,6 +28,30 @@ class StoreTest < ActionDispatch::IntegrationTest
     { 'Authorization' => "Bearer #{response.parsed_body.fetch('token')}" }
   end
 
+  def test_extras_are_per_pizza_and_priced_on_the_server
+    @payload[:items].first[:extra_ids] = %w[bacon cheddar]
+    @payload[:items] << { pizza_id: @pizza.id, quantity: 1 }
+    perform_enqueued_jobs do
+      post "#{ROOT}/orders", params: @payload, headers: login(@users.first), as: :json
+    end
+    assert_response :created
+    assert_equal 15_700, response.parsed_body['total']
+    assert_equal [4200, 5750], OrderItem.order(:price).pluck(:price)
+    assert_includes ActionMailer::Base.deliveries.last.text_part.decoded, 'Bacon crocante'
+    assert_equal %w[cheddar bacon], OrderItem.order(:price).last.extras.pluck('id')
+  end
+
+  def test_invalid_extras_roll_back
+    auth = login(@users.first)
+    [%w[bacon bacon], %w[cheddar requeijao], ['inexistente'], 'bacon'].each do |invalid|
+      @payload[:items].first[:extra_ids] = invalid
+      post "#{ROOT}/orders", params: @payload, headers: auth, as: :json
+      assert_response 422
+    end
+    assert_empty Order.all
+    assert_no_enqueued_jobs
+  end
+
   def test_last_slot
     headers = @users.first(2).map { |u| login(u) }
     gate = Queue.new
