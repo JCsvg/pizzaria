@@ -2,30 +2,72 @@ typedef RowData = Map<String, dynamic>;
 String money(int cents) =>
     'R\$ ${(cents / 100).toStringAsFixed(2).replaceAll(".", ",")}';
 
+List<RowData> options(RowData item) => List<RowData>.from(item['extras'] ?? []);
+String additions(RowData item) =>
+    options(item).map((o) => o['name']).join(' + ');
+
+// A mesma pizza com outra borda ocupa uma linha independente.
+class Line {
+  final int id;
+  final Set<String> ids;
+  int quantity;
+  Line(this.id, this.ids, this.quantity);
+
+  List<RowData> extras(RowData pizza) =>
+      options(pizza).where((o) => ids.contains(o['id'])).toList();
+  int unit(RowData pizza) => extras(
+    pizza,
+  ).fold<int>(pizza['price'], (sum, o) => sum + (o['price'] as int));
+  RowData get json => {
+    'pizza_id': id,
+    'quantity': quantity,
+    'extra_ids': ids.toList(),
+  };
+}
+
 class Cart {
-  final counts = <int, int>{};
-  void change(int id, int delta) {
-    counts[id] = (counts[id] ?? 0) + delta;
-    if (counts[id]! <= 0) counts.remove(id);
+  final lines = <Line>[];
+  void add(Line line) {
+    for (final existing in lines) {
+      if (existing.id == line.id &&
+          existing.ids.length == line.ids.length &&
+          existing.ids.containsAll(line.ids)) {
+        existing.quantity += line.quantity;
+        return;
+      }
+    }
+    lines.add(line);
   }
 
-  int total(List<RowData> menu) => menu.fold<int>(
-    0,
-    (sum, p) => sum + (p['price'] as int) * (counts[p['id']] ?? 0),
-  );
-  List<RowData> get items => [
-    for (final e in counts.entries) {'pizza_id': e.key, 'quantity': e.value},
-  ];
+  void change(Line line, int delta) {
+    line.quantity += delta;
+    if (line.quantity <= 0) lines.remove(line);
+  }
+
+  int total(List<RowData> menu) => lines.fold<int>(0, (sum, line) {
+    final pizza = menu.firstWhere((p) => p['id'] == line.id);
+    return sum + line.unit(pizza) * line.quantity;
+  });
+  List<RowData> get items => lines.map((line) => line.json).toList();
   bool repeat(List items, List<RowData> menu) {
-    counts.clear();
+    lines.clear();
     var skipped = false;
     for (final i in items) {
-      if (menu.any((p) => p['id'] == i['pizza_id'])) {
-        change(i['pizza_id'], i['quantity']);
+      final line = Line(
+        i['pizza_id'],
+        options(i).map<String>((e) => e['id']).toSet(),
+        i['quantity'],
+      );
+      if (available(line, menu)) {
+        add(line);
       } else {
         skipped = true;
       }
     }
     return skipped;
   }
+
+  bool available(Line line, List<RowData> menu) => menu.any(
+    (p) => p['id'] == line.id && line.extras(p).length == line.ids.length,
+  );
 }
