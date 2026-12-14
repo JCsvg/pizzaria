@@ -1,0 +1,30 @@
+[tools]
+ruby = "4.0.10"
+flutter = "3.47.4"
+[env]
+_.file = ".env"
+DATABASE_URL = "postgresql://postgres:{{env.POSTGRES_PASSWORD}}@127.0.0.1:58501/pizza"
+SMTP_PORT = "10251"
+SECURE_COOKIE = "false"
+BUNDLE_PATH = "{{config_root}}/api/.bundle"
+
+[tasks."setup"]
+run = '''docker compose up -d --wait db mailpit && (cd api && bundle install && bundle exec rake db:migrate db:seed) && cd web && flutter pub get'''
+
+[tasks."dev"]
+run = '''trap 'kill "$server" 2>/dev/null || true' EXIT; (cd api && exec bundle exec puma -b tcp://127.0.0.1:3101) & server=$!; cd web; flutter run -d web-server --web-port 5174'''
+
+[tasks."backend"]
+run = '''cd api && RAILS_ENV=test bundle exec rake db:create db:migrate && bundle exec ruby test/store_test.rb'''
+
+[tasks."frontend"]
+run = '''cd web && flutter analyze && flutter test && flutter build web --no-wasm-dry-run'''
+
+[tasks."lint"]
+run = '''cd api && bundle exec rubocop --only Lint app test'''
+
+[tasks."test"]
+run = '''mise run backend && mise run frontend'''
+
+[tasks."db:reset"]
+run = '''docker compose down -v && mise run setup'''
