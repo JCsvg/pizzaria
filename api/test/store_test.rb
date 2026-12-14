@@ -76,6 +76,20 @@ class StoreTest < ActionDispatch::IntegrationTest
     assert_response :unauthorized
   end
 
+  def test_registration_email
+    perform_enqueued_jobs do
+      post "#{ROOT}/auth/signup", params: { name: 'Lia', phone: '43', email: 'lia@example.test', password: @password }, as: :json
+    end
+    assert_response :created
+    mail = ActionMailer::Base.deliveries.last
+    code = mail.text_part.decoded[/\d{6}/]
+    refute_nil code
+    assert_includes mail.html_part.decoded, code
+    post "#{ROOT}/auth/confirmation", params: { email: 'lia@example.test', code: code }, as: :json
+    assert_response :ok
+    assert User.last.confirmed_at
+  end
+
   def test_signup
     post "#{ROOT}/auth/signup", params: { name: 'Eva', phone: '43', email: 'Eva@example.test', role: 'admin', password: @password }, as: :json
     assert_response :created

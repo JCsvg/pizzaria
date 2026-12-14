@@ -3,7 +3,7 @@ class StoreMailer < ActionMailer::Base
   def notice(address, title, message)
     mail(from: 'pedidos@forno.test', to: address, subject: title) do |format|
       format.text { render plain: message }
-      format.html { render html: helpers.simple_format(message) }
+      format.html { render inline: '<p><%= message %></p>', locals: { message: message } }
     end
   end
 end
