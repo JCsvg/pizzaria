@@ -28,3 +28,6 @@ run = '''mise run backend && mise run frontend'''
 
 [tasks."db:reset"]
 run = '''docker compose down -v && mise run setup'''
+
+[tasks."demo"]
+run = '''cd web && flutter build web --no-wasm-dry-run --dart-define=DEMO=true --no-web-resources-cdn --base-href /pizzaria/'''

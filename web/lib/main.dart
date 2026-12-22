@@ -5,6 +5,16 @@ import 'package:http/http.dart' as http;
 import 'cart.dart';
 import 'cantina.dart';
 import 'pizza.dart';
+import 'discover.dart';
+import 'delivery.dart';
+
+const stages = {
+  'confirmed': 'Confirmado',
+  'preparing': 'Em preparo',
+  'ready': 'Pronto',
+  'picked_up': 'Retirado',
+  'cancelled': 'Cancelado',
+};
 
 const red = Color(0xffb32419), ink = Color(0xff30251f);
 const base = String.fromEnvironment(
@@ -39,6 +49,7 @@ class Store extends StatefulWidget {
 
 class _Store extends State<Store> {
   final cart = Cart();
+  final shop = DemoShop();
   String token = '', page = 'Cardápio', filter = '', email = '';
   RowData? user;
   List<RowData> menu = [], slots = [], rows = [];
@@ -53,7 +64,7 @@ class _Store extends State<Store> {
     super.initState();
     refresh();
     timer = Timer.periodic(const Duration(seconds: 8), (_) {
-      if (['Cozinha', 'Pedidos'].contains(page) && !busy) refresh();
+      if (!demo && ['Cozinha', 'Pedidos'].contains(page) && !busy) refresh();
     });
   }
 
@@ -99,6 +110,13 @@ class _Store extends State<Store> {
   Future<List<RowData>> list(String path) async =>
       List<RowData>.from(await api(path));
   Future<void> refresh() async {
+    if (demo) {
+      setState(() {
+        menu = demoMenu;
+        loading = false;
+      });
+      return;
+    }
     final current = page;
     try {
       final result = await list(switch (current) {
@@ -143,7 +161,7 @@ class _Store extends State<Store> {
   }
 
   void go(String target) {
-    if (target != 'Cardápio' && user == null) {
+    if (!demo && !['Cardápio', 'Descobrir'].contains(target) && user == null) {
       login();
       return;
     }
@@ -387,23 +405,43 @@ class _Store extends State<Store> {
         if (cart.lines.isEmpty) const Text('Escolha uma pizza para começar.'),
         for (final line in cart.lines) cartRow(line),
         const SizedBox(height: 24),
-        const Text('HORÁRIO DE RETIRADA', style: labelStyle),
-        DropdownButton<int>(
-          value: slot,
-          hint: const Text('Selecione o horário'),
-          isExpanded: true,
-          items: [
-            for (final s in slots)
-              DropdownMenuItem<int>(
-                value: s['id'],
-                enabled: s['remaining'] > 0,
-                child: Text(
-                  "${time(s['starts_at'])}   •   ${s['remaining']} vagas",
+        if (demo) ...[
+          const Text('ENTREGA SIMULADA', style: labelStyle),
+          DropdownButton<int>(
+            value: shop.traffic,
+            isExpanded: true,
+            items: [
+              for (final item in [
+                (20, 'Livre'),
+                (40, 'Moderado'),
+                (60, 'Intenso'),
+              ])
+                DropdownMenuItem(
+                  value: item.$1,
+                  child: Text('${item.$2} · ${item.$1 ~/ 2} min'),
                 ),
-              ),
-          ],
-          onChanged: (v) => setState(() => slot = v),
-        ),
+            ],
+            onChanged: (v) => setState(() => shop.traffic = v!),
+          ),
+        ] else ...[
+          const Text('HORÁRIO DE RETIRADA', style: labelStyle),
+          DropdownButton<int>(
+            value: slot,
+            hint: const Text('Selecione o horário'),
+            isExpanded: true,
+            items: [
+              for (final s in slots)
+                DropdownMenuItem<int>(
+                  value: s['id'],
+                  enabled: s['remaining'] > 0,
+                  child: Text(
+                    "${time(s['starts_at'])}   •   ${s['remaining']} vagas",
+                  ),
+                ),
+            ],
+            onChanged: (v) => setState(() => slot = v),
+          ),
+        ],
         const SizedBox(height: 20),
         Wrap(
           alignment: WrapAlignment.spaceBetween,
@@ -412,7 +450,14 @@ class _Store extends State<Store> {
         ),
         const SizedBox(height: 20),
         FilledButton(
-          onPressed: cart.lines.isEmpty || slot == null
+          onPressed: demo
+              ? (cart.lines.isEmpty
+                    ? null
+                    : () {
+                        shop.checkout(cart);
+                        go('Pedidos');
+                      })
+              : cart.lines.isEmpty || slot == null
               ? null
               : () => user == null
                     ? login()
@@ -425,7 +470,13 @@ class _Store extends State<Store> {
                         page = 'Pedidos';
                         tell('Pedido confirmado!');
                       }),
-          child: Text(user == null ? 'Entrar para pedir' : 'Confirmar pedido'),
+          child: Text(
+            demo
+                ? 'Simular entrega'
+                : user == null
+                ? 'Entrar para pedir'
+                : 'Confirmar pedido',
+          ),
         ),
       ],
     ),
@@ -514,7 +565,7 @@ class _Store extends State<Store> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           title(
-            "${row['nickname'] ?? time(o['slot']['starts_at'])} · ${o['status']}",
+            "${row['nickname'] ?? time(o['slot']['starts_at'])} · ${stages[o['status']] ?? o['status']}",
             18,
           ),
           Text(o['code']),
@@ -634,6 +685,8 @@ class _Store extends State<Store> {
                           children: [
                             for (final p in [
                               'Cardápio',
+                              if (!team) 'Descobrir',
+                              if (demo) ...['Pedidos', 'Indicadores'],
                               if (team) 'Cozinha',
                               if (admin) ...['Pizzas', 'Horários', 'Equipe'],
                               if (!team && user != null) ...[
@@ -645,7 +698,9 @@ class _Store extends State<Store> {
                                 onPressed: () => go(p),
                                 child: Text(p),
                               ),
-                            if (user == null) ...[
+                            if (demo)
+                              const Text('DEMO', style: labelStyle)
+                            else if (user == null) ...[
                               OutlinedButton(
                                 onPressed: () => login(true),
                                 child: const Text('Criar conta'),
@@ -700,7 +755,38 @@ class _Store extends State<Store> {
                     onPressed: refresh,
                     child: Text('$failure · Tentar novamente'),
                   )
-                else if (page == 'Cardápio')
+                else if (page == 'Descobrir')
+                  Discovery(
+                    menu,
+                    (pizza, line, ms) {
+                      shop.viewMs += ms;
+                      if (line == null) {
+                        shop.skipped++;
+                        return;
+                      }
+                      cart.add(line);
+                      shop.added++;
+                      tell('Pizza adicionada ao pedido');
+                    },
+                    () {
+                      go('Cardápio');
+                      WidgetsBinding.instance.addPostFrameCallback((_) {
+                        final target = ticket.currentContext;
+                        if (target != null) Scrollable.ensureVisible(target);
+                      });
+                    },
+                  )
+                else if (demo && page == 'Indicadores')
+                  shop.report()
+                else if (demo && page == 'Pedidos') ...[
+                  if (shop.orders.isEmpty)
+                    const Text('Nenhum pedido nesta sessão.'),
+                  for (final order in shop.orders)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 32),
+                      child: Tracking(order, key: ObjectKey(order)),
+                    ),
+                ] else if (page == 'Cardápio')
                   LayoutBuilder(builder: (_, c) => menuBoard(c.maxWidth >= 900))
                 else ...[
                   if (page == 'Cozinha')
@@ -717,7 +803,7 @@ class _Store extends State<Store> {
                         ])
                           DropdownMenuItem(
                             value: s,
-                            child: Text(s.isEmpty ? 'Todos' : s),
+                            child: Text(s.isEmpty ? 'Todos' : stages[s]!),
                           ),
                       ],
                       onChanged: (s) {

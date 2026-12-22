@@ -215,7 +215,9 @@ class Receipt extends StatelessWidget {
           width: double.infinity,
           padding: const EdgeInsets.symmetric(vertical: 10),
           child: Text(
-            "PAPA'S PIZZA    •    RETIRADA",
+            const bool.fromEnvironment('DEMO')
+                ? "PAPA'S PIZZA    •    ENTREGA"
+                : "PAPA'S PIZZA    •    RETIRADA",
             textAlign: TextAlign.center,
             style: labelStyle.copyWith(color: paper),
           ),
