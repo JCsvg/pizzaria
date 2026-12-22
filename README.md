@@ -1,10 +1,14 @@
 # Papa's Pizza
 
+[**Abrir demo**](https://jcsvg.github.io/pizzaria/) · Cardápio e entrega simulada
+
 Escolha os sabores, reserve um horário de retirada e acompanhe o pedido até o balcão.
 
 Ruby 4.0.10, Rails 8.1, Flutter Web 3.47.4 e PostgreSQL 17.
 
-![Tela inicial de Papa's Pizza](docs/inicio.png)
+[![Papa's Pizza · Cardápio e entrega simulada](docs/demo.png)](https://jcsvg.github.io/pizzaria/)
+
+[Tela inicial da versão local](docs/inicio.png)
 
 ## Execução com Docker
 
