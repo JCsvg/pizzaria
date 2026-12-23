@@ -133,37 +133,57 @@ class DemoShop {
         if (orders.isEmpty)
           const Text('Faça um pedido no Cardápio para começar.'),
         for (final (i, o) in orders.indexed)
+          // ficha de pedido presa no passa-pratos
           Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    '#${orders.length - i} · ${zones[o.zone]} · ${o.stage}',
-                    style: labelStyle,
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Container(
+                  color: basil,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 10,
                   ),
-                  Text(o.receipt.join('\n')),
-                  if (kitchen && o.progress < 0)
-                    FilledButton(
-                      onPressed: () {
-                        o.dispatch();
-                        refresh();
-                      },
-                      child: const Text('Liberar para entrega'),
+                  child: Text(
+                    '#${orders.length - i} · ${zones[o.zone]} · ${o.stage}',
+                    style: const TextStyle(
+                      color: paper,
+                      fontFamily: 'DMSerif',
+                      fontSize: 19,
                     ),
-                  if (!kitchen && o.progress >= 0 && o.progress < 1)
-                    FilledButton(
-                      onPressed: () {
-                        o.done = true;
-                        refresh();
-                      },
-                      child: const Text('Confirmar entrega'),
-                    ),
-                  if (!kitchen && o.progress < 0)
-                    const Text('Aguardando a cozinha.'),
-                ],
-              ),
+                  ),
+                ),
+                checks(),
+                Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: 10,
+                    children: [
+                      Text(o.receipt.join('\n')),
+                      if (kitchen && o.progress < 0)
+                        FilledButton(
+                          onPressed: () {
+                            o.dispatch();
+                            refresh();
+                          },
+                          child: const Text('Liberar para entrega'),
+                        ),
+                      if (!kitchen && o.progress >= 0 && o.progress < 1)
+                        FilledButton(
+                          onPressed: () {
+                            o.done = true;
+                            refresh();
+                          },
+                          child: const Text('Confirmar entrega'),
+                        ),
+                      if (!kitchen && o.progress < 0)
+                        const Text('Aguardando a cozinha.'),
+                    ],
+                  ),
+                ),
+              ],
             ),
           ),
       ],
@@ -186,7 +206,7 @@ class DemoShop {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text('DEMONSTRAÇÃO · SESSÃO ATUAL', style: labelStyle),
+        const Text('Números desta sessão da demonstração.'),
         const SizedBox(height: 20),
         Wrap(
           spacing: 16,
@@ -213,8 +233,9 @@ class DemoShop {
                 width: 242,
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
+                  // lousa com moldura de madeira
                   color: basil,
-                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: const Color(0xff8a5a2b), width: 6),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -234,7 +255,7 @@ class DemoShop {
           ],
         ),
         const SizedBox(height: 24),
-        const Text('Mapa de pedidos por região', style: labelStyle),
+        _heading('Pedidos por região'),
         LayoutBuilder(
           builder: (_, b) => Wrap(
             children: [
@@ -253,22 +274,19 @@ class DemoShop {
           ),
         ),
         const SizedBox(height: 20),
-        const Text('DEMANDA · MÉDIA MÓVEL DE 7 DIAS', style: labelStyle),
+        _heading('Demanda, média móvel de 7 dias'),
         Text(
           'Histórico simulado + sessão atual: ${recent.join(" · ")}. Próximo dia: ${(recent.reduce((a, b) => a + b) / 7).round()} pedidos.',
         ),
         const SizedBox(height: 20),
-        const Text('TESTE A/B · DESTAQUE DO CARDÁPIO', style: labelStyle),
+        _heading('Teste A/B do destaque'),
         for (int i = 0; i < 2; i++)
           Text(
             '${i == 0 ? "A · Calabresa" : "B · Margherita"} · ${conversions[i]} cliques em ${impressions[i]} visitas',
           ),
         const Text('O destaque alterna a cada visita ao cardápio.'),
         const SizedBox(height: 20),
-        const Text(
-          'Sabores mais pedidos',
-          style: TextStyle(fontFamily: 'DMSerif', fontSize: 26, color: basil),
-        ),
+        _heading('Sabores mais pedidos'),
         if (sales.isEmpty) const Text('Nenhum pedido nesta sessão.'),
         for (final row in sales)
           ListTile(
@@ -283,6 +301,11 @@ class DemoShop {
     );
   }
 }
+
+Widget _heading(String text) => Text(
+  text,
+  style: const TextStyle(fontFamily: 'DMSerif', fontSize: 24, color: basil),
+);
 
 class Tracking extends StatefulWidget {
   final DemoOrder order;
@@ -340,7 +363,7 @@ class _Tracking extends State<Tracking> {
         Text(o.receipt.join('\n')),
         const SizedBox(height: 12),
         ClipRRect(
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(3),
           child: LayoutBuilder(
             builder: (_, c) {
               final w = c.maxWidth;

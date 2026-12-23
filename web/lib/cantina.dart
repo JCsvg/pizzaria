@@ -4,12 +4,79 @@ import 'pizza.dart';
 
 const tomato = Color(0xffb32419),
     basil = Color(0xff154732),
-    paper = Color(0xffffefd5);
+    paper = Color(0xffffefd5),
+    cream = Color(0xfffff5dc);
 const labelStyle = TextStyle(
   fontWeight: FontWeight.w900,
   letterSpacing: 2,
   fontSize: 11,
 );
+
+const corner = RoundedRectangleBorder(
+  borderRadius: BorderRadius.all(Radius.circular(3)),
+);
+
+/// Tema da casa: nada de pílula do Material, tudo recortado como a comanda.
+ThemeData houseTheme() {
+  const card = RoundedRectangleBorder(
+    borderRadius: BorderRadius.all(Radius.circular(3)),
+    side: BorderSide(color: basil, width: 1.4),
+  );
+  return ThemeData(
+    colorScheme: ColorScheme.fromSeed(
+      seedColor: tomato,
+      primary: tomato,
+      secondary: basil,
+      surface: cream,
+    ),
+    scaffoldBackgroundColor: paper,
+    textTheme: Typography.blackMountainView.apply(
+      bodyColor: const Color(0xff30251f),
+      displayColor: const Color(0xff30251f),
+    ),
+    filledButtonTheme: FilledButtonThemeData(
+      style:
+          FilledButton.styleFrom(
+            shape: corner,
+            shadowColor: basil,
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+            textStyle: const TextStyle(fontFamily: 'DMSerif', fontSize: 17),
+          ).copyWith(
+            // botão desligado fica chapado, sem sombra
+            elevation: WidgetStateProperty.resolveWith(
+              (states) => states.contains(WidgetState.disabled) ? 0 : 3,
+            ),
+          ),
+    ),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: OutlinedButton.styleFrom(
+        shape: corner,
+        foregroundColor: basil,
+        side: const BorderSide(color: basil, width: 1.4),
+      ),
+    ),
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(shape: corner),
+    ),
+    iconButtonTheme: IconButtonThemeData(
+      style: IconButton.styleFrom(shape: corner),
+    ),
+    dialogTheme: const DialogThemeData(backgroundColor: cream, shape: card),
+    cardTheme: const CardThemeData(
+      color: cream,
+      elevation: 5,
+      shadowColor: basil,
+      margin: EdgeInsets.only(bottom: 18),
+      shape: card,
+    ),
+    snackBarTheme: const SnackBarThemeData(
+      backgroundColor: basil,
+      contentTextStyle: TextStyle(color: paper, fontSize: 15),
+      shape: corner,
+    ),
+    dividerTheme: const DividerThemeData(color: Color(0xffd7af84)),
+  );
+}
 
 class Checks extends CustomPainter {
   const Checks();
@@ -58,8 +125,12 @@ class HouseSpecial extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              '★   SUGESTÃO DA CASA',
-              style: labelStyle.copyWith(color: const Color(0xffffcf64)),
+              '★ Sugestão da casa',
+              style: const TextStyle(
+                fontFamily: 'Lobster',
+                fontSize: 22,
+                color: Color(0xffffcf64),
+              ),
             ),
             FittedBox(
               fit: BoxFit.scaleDown,
@@ -204,7 +275,7 @@ class Receipt extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
     decoration: BoxDecoration(
-      color: const Color(0xfffff5dc),
+      color: cream,
       border: Border.all(color: basil, width: 1.4),
       boxShadow: const [BoxShadow(color: basil, offset: Offset(5, 5))],
     ),

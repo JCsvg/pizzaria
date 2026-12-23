@@ -56,9 +56,9 @@ class _Discovery extends State<Discovery> {
                       : null,
                 ),
                 child: Material(
-                  color: const Color(0xfffff9ec),
+                  color: cream,
                   clipBehavior: Clip.antiAlias,
-                  borderRadius: BorderRadius.circular(20),
+                  borderRadius: BorderRadius.circular(3),
                   child: InkWell(
                     onTap: () async {
                       final line = await showDialog<Line>(

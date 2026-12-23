@@ -47,7 +47,7 @@ class _Customize extends State<Customize> {
         .firstOrNull;
     return Dialog(
       insetPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 20),
-      backgroundColor: const Color(0xfffff0df),
+      backgroundColor: const Color(0xfffff5dc),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 480, maxHeight: 820),
         child: Padding(
