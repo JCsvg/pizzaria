@@ -16,7 +16,6 @@ const stages = {
   'cancelled': 'Cancelado',
 };
 
-const red = Color(0xffb32419), ink = Color(0xff30251f);
 const base = String.fromEnvironment(
   'API',
   defaultValue: 'http://localhost:3101/api/v1',
@@ -24,18 +23,7 @@ const base = String.fromEnvironment(
 void main() => runApp(
   MaterialApp(
     debugShowCheckedModeBanner: false,
-    theme: ThemeData(
-      colorScheme: ColorScheme.fromSeed(
-        seedColor: red,
-        primary: red,
-        surface: const Color(0xfffff0df),
-      ),
-      scaffoldBackgroundColor: paper,
-      textTheme: Typography.blackMountainView.apply(
-        bodyColor: ink,
-        displayColor: ink,
-      ),
-    ),
+    theme: houseTheme(),
     home: Store(http.Client()),
   ),
 );
@@ -279,9 +267,10 @@ class _Store extends State<Store> {
   Widget box(Widget child) => Container(
     padding: const EdgeInsets.all(18),
     decoration: BoxDecoration(
-      color: const Color(0xfffff0df),
-      borderRadius: BorderRadius.circular(20),
-      border: Border.all(color: const Color(0xffefbda0)),
+      color: cream,
+      borderRadius: BorderRadius.circular(3),
+      border: Border.all(color: basil, width: 1.4),
+      boxShadow: const [BoxShadow(color: basil, offset: Offset(5, 5))],
     ),
     child: child,
   );
@@ -304,7 +293,7 @@ class _Store extends State<Store> {
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               title('Cardápio', 32),
-              const Text('8 FATIAS', style: labelStyle),
+              const Text('Todas com 8 fatias', style: TextStyle(color: basil)),
             ],
           ),
         ),
@@ -418,7 +407,7 @@ class _Store extends State<Store> {
         for (final line in cart.lines) cartRow(line),
         const SizedBox(height: 24),
         if (demo) ...[
-          const Text('ENTREGA SIMULADA', style: labelStyle),
+          title('Entrega simulada', 19),
           DropdownButton<int>(
             isExpanded: true,
             value: shop.zone,
@@ -453,7 +442,7 @@ class _Store extends State<Store> {
             onChanged: (v) => setState(() => shop.traffic = v!),
           ),
         ] else ...[
-          const Text('HORÁRIO DE RETIRADA', style: labelStyle),
+          title('Horário de retirada', 19),
           DropdownButton<int>(
             value: slot,
             hint: const Text('Selecione o horário'),
@@ -731,12 +720,28 @@ class _Store extends State<Store> {
                                 'Favoritos',
                               ],
                             ])
+                              // aba atual marcada como item escolhido
                               TextButton(
                                 onPressed: () => go(p),
-                                child: Text(p),
+                                style: p == page
+                                    ? TextButton.styleFrom(
+                                        backgroundColor: basil,
+                                        foregroundColor: paper,
+                                      )
+                                    : null,
+                                child: Text(
+                                  p,
+                                  style: const TextStyle(
+                                    fontFamily: 'DMSerif',
+                                    fontSize: 17,
+                                  ),
+                                ),
                               ),
                             if (demo)
-                              const Text('DEMO', style: labelStyle)
+                              const Text(
+                                'demonstração',
+                                style: TextStyle(color: basil),
+                              )
                             else if (user == null) ...[
                               OutlinedButton(
                                 onPressed: () => login(true),
