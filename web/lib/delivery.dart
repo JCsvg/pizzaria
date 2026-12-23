@@ -6,12 +6,24 @@ import 'cart.dart';
 import 'pizza.dart';
 
 const demo = bool.fromEnvironment('DEMO');
+const prices = [4200, 4600, 5200, 4900, 5400, 4400];
+const zones = [
+  'Noroeste',
+  'Norte',
+  'Nordeste',
+  'Oeste',
+  'Centro',
+  'Leste',
+  'Sudoeste',
+  'Sul',
+  'Sudeste',
+];
 final demoMenu = [
   for (final (i, name) in photos.keys.indexed)
     <String, dynamic>{
       'id': i + 1,
       'name': name,
-      'price': [4200, 4600, 5200, 4900, 5400, 4400][i],
+      'price': prices[i],
       'description': [
         'Tomate italiano, muçarela fresca e manjericão',
         'Calabresa artesanal, cebola roxa e orégano',
@@ -21,6 +33,15 @@ final demoMenu = [
         'Tomate em rodelas, parmesão e alho',
       ][i],
       'extras': [
+        for (final (j, other) in photos.keys.indexed)
+          if (j != i)
+            <String, dynamic>{
+              'id': 'half-$j',
+              'group': 'half',
+              'name': 'Meia $other',
+              'photo': other,
+              'price': math.max(0, prices[j] - prices[i]),
+            },
         for (final (id, label, price, group) in [
           ('cheddar', 'Borda de cheddar', 900, 'crust'),
           ('requeijao', 'Borda de requeijão', 800, 'crust'),
@@ -44,9 +65,20 @@ class DemoOrder {
   final int total, seconds;
   final List<String> messages = [];
   final List<String> receipt;
-  DemoOrder(this.total, this.seconds, this.receipt);
-  double get progress =>
-      (DateTime.now().difference(started).inMilliseconds / 1000 - 5) / seconds;
+  final int zone;
+  DateTime? dispatched;
+  bool done = false;
+  DemoOrder(this.total, this.seconds, this.receipt, {this.zone = 4});
+  void dispatch() {
+    dispatched = DateTime.now();
+  }
+
+  double get progress => done
+      ? 1
+      : (DateTime.now().difference(dispatched ?? started).inMilliseconds /
+                    1000 -
+                (dispatched == null ? 5 : 0)) /
+            seconds;
   String get stage => progress < 0
       ? 'Em preparo'
       : progress < 1
@@ -58,7 +90,16 @@ class DemoShop {
   final orders = <DemoOrder>[];
   final sold = <String, int>{};
   int skipped = 0, added = 0, edited = 0, viewMs = 0;
-  int traffic = 40;
+  int traffic = 40, zone = 4, points = 0, variant = 0;
+  bool redeem = false;
+  final impressions = [1, 0], conversions = [0, 0];
+  int discount(Cart cart) =>
+      redeem && points >= 10 && cart.lines.isNotEmpty ? 1000 : 0;
+  void visit() {
+    variant = 1 - variant;
+    impressions[variant]++;
+  }
+
   void checkout(Cart cart) {
     if (cart.lines.isEmpty) return;
     final receipt = <String>[];
@@ -71,8 +112,62 @@ class DemoShop {
         '${line.quantity} × $name ${line.extras(p).map((x) => x["name"]).join(", ")}',
       );
     }
-    orders.insert(0, DemoOrder(cart.total(demoMenu), traffic, receipt));
+    final off = discount(cart);
+    if (off > 0) {
+      points -= 10;
+      receipt.add('Fidelidade · desconto de ${money(off)}');
+    }
+    points += cart.lines.fold<int>(0, (sum, line) => sum + line.quantity);
+    redeem = false;
+    orders.insert(
+      0,
+      DemoOrder(cart.total(demoMenu) - off, traffic, receipt, zone: zone),
+    );
     cart.lines.clear();
+  }
+
+  Widget operations(bool kitchen, VoidCallback refresh) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (orders.isEmpty)
+          const Text('Faça um pedido no Cardápio para começar.'),
+        for (final (i, o) in orders.indexed)
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '#${orders.length - i} · ${zones[o.zone]} · ${o.stage}',
+                    style: labelStyle,
+                  ),
+                  Text(o.receipt.join('\n')),
+                  if (kitchen && o.progress < 0)
+                    FilledButton(
+                      onPressed: () {
+                        o.dispatch();
+                        refresh();
+                      },
+                      child: const Text('Liberar para entrega'),
+                    ),
+                  if (!kitchen && o.progress >= 0 && o.progress < 1)
+                    FilledButton(
+                      onPressed: () {
+                        o.done = true;
+                        refresh();
+                      },
+                      child: const Text('Confirmar entrega'),
+                    ),
+                  if (!kitchen && o.progress < 0)
+                    const Text('Aguardando a cozinha.'),
+                ],
+              ),
+            ),
+          ),
+      ],
+    );
   }
 
   Widget report() {
@@ -80,6 +175,14 @@ class DemoShop {
       ..sort((a, b) => b.value.compareTo(a.value));
     final viewed = skipped + added;
     final total = orders.fold<int>(0, (s, o) => s + o.total);
+    final areas = [
+      for (int z = 0; z < 9; z++) orders.where((o) => o.zone == z).length,
+    ];
+    final peak = areas.reduce(math.max);
+    final recent = [
+      for (int d = 0; d < 7; d++)
+        [21, 19, 23, 27, 30, 35, 24][d] + (d == 6 ? orders.length : 0),
+    ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -131,6 +234,37 @@ class DemoShop {
           ],
         ),
         const SizedBox(height: 24),
+        const Text('Mapa de pedidos por região', style: labelStyle),
+        LayoutBuilder(
+          builder: (_, b) => Wrap(
+            children: [
+              for (final (i, value) in areas.indexed)
+                Container(
+                  width: b.maxWidth / 3,
+                  padding: const EdgeInsets.all(8),
+                  color: Color.lerp(
+                    paper,
+                    tomato,
+                    .08 + .58 * value / math.max(1, peak),
+                  ),
+                  child: Text('${zones[i]} · $value'),
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 20),
+        const Text('DEMANDA · MÉDIA MÓVEL DE 7 DIAS', style: labelStyle),
+        Text(
+          'Histórico simulado + sessão atual: ${recent.join(" · ")}. Próximo dia: ${(recent.reduce((a, b) => a + b) / 7).round()} pedidos.',
+        ),
+        const SizedBox(height: 20),
+        const Text('TESTE A/B · DESTAQUE DO CARDÁPIO', style: labelStyle),
+        for (int i = 0; i < 2; i++)
+          Text(
+            '${i == 0 ? "A · Calabresa" : "B · Margherita"} · ${conversions[i]} cliques em ${impressions[i]} visitas',
+          ),
+        const Text('O destaque alterna a cada visita ao cardápio.'),
+        const SizedBox(height: 20),
         const Text(
           'Sabores mais pedidos',
           style: TextStyle(fontFamily: 'DMSerif', fontSize: 26, color: basil),

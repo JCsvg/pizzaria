@@ -65,6 +65,8 @@ class _Store extends State<Store> {
     refresh();
     timer = Timer.periodic(const Duration(seconds: 8), (_) {
       if (!demo && ['Cozinha', 'Pedidos'].contains(page) && !busy) refresh();
+      if (demo && ['Cozinha', 'Entregador'].contains(page) && mounted)
+        setState(() {});
     });
   }
 
@@ -166,6 +168,7 @@ class _Store extends State<Store> {
       return;
     }
     setState(() {
+      if (demo && target == 'Cardápio') shop.visit();
       page = target;
       rows = [];
       loading = true;
@@ -285,7 +288,11 @@ class _Store extends State<Store> {
   final ticket = GlobalKey();
   Widget menuBoard(bool wide) {
     final special = menu
-        .where((item) => item['name'] == 'Calabresa')
+        .where(
+          (item) =>
+              item['name'] ==
+              (demo && shop.variant == 1 ? 'Margherita' : 'Calabresa'),
+        )
         .firstOrNull;
     final dishes = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -319,7 +326,12 @@ class _Store extends State<Store> {
         if (special != null) ...[
           HouseSpecial(
             pizza: special,
-            onTap: team ? null : () => customize(special),
+            onTap: team
+                ? null
+                : () {
+                    if (demo) shop.conversions[shop.variant]++;
+                    customize(special);
+                  },
           ),
           checks(),
           const SizedBox(height: 25),
@@ -408,6 +420,23 @@ class _Store extends State<Store> {
         if (demo) ...[
           const Text('ENTREGA SIMULADA', style: labelStyle),
           DropdownButton<int>(
+            isExpanded: true,
+            value: shop.zone,
+            items: [
+              for (final (i, z) in zones.indexed)
+                DropdownMenuItem(value: i, child: Text('Região · $z')),
+            ],
+            onChanged: (v) => setState(() => shop.zone = v!),
+          ),
+          Text('Fidelidade · ${shop.points} pontos · 1 por pizza'),
+          if (shop.points >= 10)
+            CheckboxListTile(
+              contentPadding: EdgeInsets.zero,
+              value: shop.redeem,
+              onChanged: (v) => setState(() => shop.redeem = v!),
+              title: const Text('Usar 10 pontos por R\$ 10 de desconto'),
+            ),
+          DropdownButton<int>(
             value: shop.traffic,
             isExpanded: true,
             items: [
@@ -446,7 +475,10 @@ class _Store extends State<Store> {
         Wrap(
           alignment: WrapAlignment.spaceBetween,
           crossAxisAlignment: WrapCrossAlignment.center,
-          children: [title('Subtotal', 17), title(money(cart.total(menu)), 20)],
+          children: [
+            title('Subtotal', 17),
+            title(money(cart.total(menu) - shop.discount(cart)), 20),
+          ],
         ),
         const SizedBox(height: 20),
         FilledButton(
@@ -686,7 +718,12 @@ class _Store extends State<Store> {
                             for (final p in [
                               'Cardápio',
                               if (!team) 'Descobrir',
-                              if (demo) ...['Pedidos', 'Indicadores'],
+                              if (demo) ...[
+                                'Pedidos',
+                                'Cozinha',
+                                'Entregador',
+                                'Indicadores',
+                              ],
                               if (team) 'Cozinha',
                               if (admin) ...['Pizzas', 'Horários', 'Equipe'],
                               if (!team && user != null) ...[
@@ -776,6 +813,8 @@ class _Store extends State<Store> {
                       });
                     },
                   )
+                else if (demo && (page == 'Cozinha' || page == 'Entregador'))
+                  shop.operations(page == 'Cozinha', () => setState(() {}))
                 else if (demo && page == 'Indicadores')
                   shop.report()
                 else if (demo && page == 'Pedidos') ...[

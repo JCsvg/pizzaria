@@ -36,6 +36,11 @@ class _Customize extends State<Customize> {
   @override
   Widget build(BuildContext context) {
     final all = options(widget.pizza);
+    final halves = all.where((o) => o['group'] == 'half');
+    final half = halves.where((o) => line.ids.contains(o['id'])).firstOrNull;
+    final toppings = line
+        .extras(widget.pizza)
+        .where((o) => o['group'] == 'topping');
     final crusts = all.where((o) => o['group'] == 'crust');
     final selected = crusts
         .where((c) => line.ids.contains(c['id']))
@@ -74,7 +79,79 @@ class _Customize extends State<Customize> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      photo(widget.pizza, height: 135),
+                      if (halves.isEmpty)
+                        photo(widget.pizza, height: 135)
+                      else ...[
+                        Center(
+                          child: ClipOval(
+                            child: SizedBox.square(
+                              dimension: 175,
+                              child: Stack(
+                                fit: StackFit.expand,
+                                children: [
+                                  photo(widget.pizza),
+                                  if (half != null)
+                                    ClipRect(
+                                      clipper: const RightSide(),
+                                      child: photo({'name': half['photo']}),
+                                    ),
+                                  for (final (i, t) in toppings.indexed)
+                                    for (final (x, y) in [
+                                      (35, 25),
+                                      (92, 65),
+                                      (48, 105),
+                                    ])
+                                      Positioned(
+                                        left: x + (i % 2) * 25.0,
+                                        top: y + (i ~/ 2) * 21.0,
+                                        child: Container(
+                                          width: 18,
+                                          height: 18,
+                                          decoration: BoxDecoration(
+                                            shape: BoxShape.circle,
+                                            border: Border.all(
+                                              color: Colors.white,
+                                              width: 2,
+                                            ),
+                                            color: switch (t['id']) {
+                                              'bacon' => Colors.red.shade900,
+                                              'azeitona' => Colors.black87,
+                                              'cebola' => Colors.purple,
+                                              _ => Colors.amber.shade100,
+                                            },
+                                          ),
+                                        ),
+                                      ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                        DropdownButton<String>(
+                          value: half?['id'] ?? '',
+                          isExpanded: true,
+                          items: [
+                            const DropdownMenuItem(
+                              value: '',
+                              child: Text('Um sabor'),
+                            ),
+                            for (final o in halves)
+                              DropdownMenuItem(
+                                value: o['id'],
+                                child: Text(
+                                  "${o['name']} · + ${money(o['price'])}",
+                                ),
+                              ),
+                          ],
+                          onChanged: (id) => setState(() {
+                            line.ids.removeAll(halves.map((o) => o['id']));
+                            if (id != null && id.isNotEmpty) line.ids.add(id);
+                          }),
+                        ),
+                        const Text(
+                          'Meio a meio pelo preço do sabor mais caro.',
+                        ),
+                      ],
                       Padding(
                         padding: const EdgeInsets.symmetric(vertical: 10),
                         child: Text(
@@ -175,4 +252,13 @@ class _Customize extends State<Customize> {
       ),
     );
   }
+}
+
+class RightSide extends CustomClipper<Rect> {
+  const RightSide();
+  @override
+  Rect getClip(Size size) =>
+      Rect.fromLTWH(size.width / 2, 0, size.width / 2, size.height);
+  @override
+  bool shouldReclip(RightSide oldClipper) => false;
 }
