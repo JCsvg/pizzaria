@@ -1,9 +1,9 @@
 import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
-import 'cantina.dart';
 import 'cart.dart';
 import 'pizza.dart';
+import 'theme.dart';
 
 const demo = bool.fromEnvironment('DEMO');
 const prices = [4200, 4600, 5200, 4900, 5400, 4400];
@@ -43,6 +43,8 @@ final demoMenu = [
               'price': math.max(0, prices[j] - prices[i]),
             },
         for (final (id, label, price, group) in [
+          ('broto', 'Tamanho broto', -1400, 'size'),
+          ('familia', 'Tamanho família', 1800, 'size'),
           ('cheddar', 'Borda de cheddar', 900, 'crust'),
           ('requeijao', 'Borda de requeijão', 800, 'crust'),
           ('bacon', 'Bacon crocante', 650, 'topping'),
@@ -126,71 +128,76 @@ class DemoShop {
     cart.lines.clear();
   }
 
-  Widget operations(bool kitchen, VoidCallback refresh) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (orders.isEmpty)
-          const Text('Faça um pedido no Cardápio para começar.'),
-        for (final (i, o) in orders.indexed)
-          // ficha de pedido presa no passa-pratos
-          Card(
-            clipBehavior: Clip.antiAlias,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Container(
-                  color: basil,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 10,
-                  ),
-                  child: Text(
-                    '#${orders.length - i} · ${zones[o.zone]} · ${o.stage}',
-                    style: const TextStyle(
-                      color: paper,
-                      fontFamily: 'DMSerif',
-                      fontSize: 19,
+  Widget operations(bool kitchen, VoidCallback refresh) => Builder(
+    builder: (context) {
+      final colors = Theme.of(context).colorScheme;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (orders.isEmpty)
+            const Text('Faça um pedido no Cardápio para começar.'),
+          for (final (i, o) in orders.indexed)
+            Card(
+              clipBehavior: Clip.antiAlias,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Container(
+                    color: colors.primary,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 8,
+                    ),
+                    child: Text(
+                      '#${orders.length - i} · ${zones[o.zone]} · ${o.stage}',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontFamily: condensed,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 22,
+                      ),
                     ),
                   ),
-                ),
-                checks(),
-                Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    spacing: 10,
-                    children: [
-                      Text(o.receipt.join('\n')),
-                      if (kitchen && o.progress < 0)
-                        FilledButton(
-                          onPressed: () {
-                            o.dispatch();
-                            refresh();
-                          },
-                          child: const Text('Liberar para entrega'),
-                        ),
-                      if (!kitchen && o.progress >= 0 && o.progress < 1)
-                        FilledButton(
-                          onPressed: () {
-                            o.done = true;
-                            refresh();
-                          },
-                          child: const Text('Confirmar entrega'),
-                        ),
-                      if (!kitchen && o.progress < 0)
-                        const Text('Aguardando a cozinha.'),
-                    ],
+                  Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: 10,
+                      children: [
+                        Text(o.receipt.join('\n')),
+                        if (kitchen && o.progress < 0)
+                          FilledButton(
+                            onPressed: () {
+                              o.dispatch();
+                              refresh();
+                            },
+                            child: const Text('Liberar para entrega'),
+                          ),
+                        if (!kitchen && o.progress >= 0 && o.progress < 1)
+                          FilledButton(
+                            onPressed: () {
+                              o.done = true;
+                              refresh();
+                            },
+                            child: const Text('Confirmar entrega'),
+                          ),
+                        if (!kitchen && o.progress < 0)
+                          const Text('Aguardando a cozinha.'),
+                      ],
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
-      ],
-    );
-  }
+        ],
+      );
+    },
+  );
 
-  Widget report() {
+  Widget report() => Builder(builder: _report);
+
+  Widget _report(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     final sales = sold.entries.toList()
       ..sort((a, b) => b.value.compareTo(a.value));
     final viewed = skipped + added;
@@ -233,20 +240,19 @@ class DemoShop {
                 width: 242,
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  // lousa com moldura de madeira
-                  color: basil,
-                  border: Border.all(color: const Color(0xff8a5a2b), width: 6),
+                  color: colors.surfaceContainer,
+                  borderRadius: BorderRadius.circular(10),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(key, style: const TextStyle(color: paper)),
+                    Text(key, style: TextStyle(color: colors.onSurfaceVariant)),
                     Text(
                       value,
                       style: const TextStyle(
-                        color: paper,
-                        fontSize: 28,
-                        fontFamily: 'DMSerif',
+                        fontSize: 32,
+                        fontFamily: condensed,
+                        fontWeight: FontWeight.w800,
                       ),
                     ),
                   ],
@@ -255,7 +261,7 @@ class DemoShop {
           ],
         ),
         const SizedBox(height: 24),
-        _heading('Pedidos por região'),
+        heading(context, 'Pedidos por região'),
         LayoutBuilder(
           builder: (_, b) => Wrap(
             children: [
@@ -264,8 +270,8 @@ class DemoShop {
                   width: b.maxWidth / 3,
                   padding: const EdgeInsets.all(8),
                   color: Color.lerp(
-                    paper,
-                    tomato,
+                    colors.surface,
+                    colors.primary,
                     .08 + .58 * value / math.max(1, peak),
                   ),
                   child: Text('${zones[i]} · $value'),
@@ -274,19 +280,21 @@ class DemoShop {
           ),
         ),
         const SizedBox(height: 20),
-        _heading('Demanda, média móvel de 7 dias'),
+        heading(context, 'Demanda, média móvel de 7 dias'),
         Text(
           'Histórico simulado + sessão atual: ${recent.join(" · ")}. Próximo dia: ${(recent.reduce((a, b) => a + b) / 7).round()} pedidos.',
         ),
         const SizedBox(height: 20),
-        _heading('Teste A/B do destaque'),
+        heading(context, 'Teste A/B do destaque'),
         for (int i = 0; i < 2; i++)
           Text(
             '${i == 0 ? "A · Calabresa" : "B · Margherita"} · ${conversions[i]} cliques em ${impressions[i]} visitas',
           ),
-        const Text('O destaque alterna a cada visita ao cardápio.'),
+        const Text(
+          'A sugestão da casa alterna a cada visita. Clique é escolher o sabor sugerido.',
+        ),
         const SizedBox(height: 20),
-        _heading('Sabores mais pedidos'),
+        heading(context, 'Sabores mais pedidos'),
         if (sales.isEmpty) const Text('Nenhum pedido nesta sessão.'),
         for (final row in sales)
           ListTile(
@@ -294,18 +302,13 @@ class DemoShop {
             trailing: Text(row.value.toString()),
             subtitle: LinearProgressIndicator(
               value: row.value / sales.first.value,
-              color: tomato,
+              color: colors.primary,
             ),
           ),
       ],
     );
   }
 }
-
-Widget _heading(String text) => Text(
-  text,
-  style: const TextStyle(fontFamily: 'DMSerif', fontSize: 24, color: basil),
-);
 
 class Tracking extends StatefulWidget {
   final DemoOrder order;
@@ -355,15 +358,15 @@ class _Tracking extends State<Tracking> {
         Text(
           '${o.stage} · ${money(o.total)}',
           style: const TextStyle(
-            color: basil,
-            fontFamily: 'DMSerif',
-            fontSize: 28,
+            fontFamily: condensed,
+            fontWeight: FontWeight.w800,
+            fontSize: 32,
           ),
         ),
         Text(o.receipt.join('\n')),
         const SizedBox(height: 12),
         ClipRRect(
-          borderRadius: BorderRadius.circular(3),
+          borderRadius: BorderRadius.circular(10),
           child: LayoutBuilder(
             builder: (_, c) {
               final w = c.maxWidth;
@@ -384,29 +387,38 @@ class _Tracking extends State<Tracking> {
                 child: Stack(
                   children: [
                     Positioned.fill(
-                      child: CustomPaint(painter: _Streets(path)),
+                      child: CustomPaint(
+                        painter: _Streets(path, Theme.of(context).colorScheme),
+                      ),
                     ),
                     Positioned(
                       left: w * .09 - 15,
                       top: 150,
-                      child: const Icon(
+                      child: Icon(
                         Icons.local_pizza,
-                        color: tomato,
+                        color: Theme.of(context).colorScheme.primary,
                         size: 30,
                       ),
                     ),
                     Positioned(
                       left: w * .91 - 15,
                       top: 12,
-                      child: const Icon(Icons.home, color: basil, size: 30),
+                      child: Icon(
+                        Icons.home,
+                        color: Theme.of(context).colorScheme.secondary,
+                        size: 30,
+                      ),
                     ),
                     Positioned(
                       left: pos.dx - 18,
                       top: pos.dy - 18,
-                      child: const CircleAvatar(
+                      child: CircleAvatar(
                         radius: 18,
-                        backgroundColor: tomato,
-                        child: Icon(Icons.delivery_dining, color: Colors.white),
+                        backgroundColor: Theme.of(context).colorScheme.primary,
+                        child: const Icon(
+                          Icons.delivery_dining,
+                          color: Colors.white,
+                        ),
                       ),
                     ),
                   ],
@@ -442,12 +454,13 @@ class _Tracking extends State<Tracking> {
 
 class _Streets extends CustomPainter {
   final Path path;
-  _Streets(this.path);
+  final ColorScheme colors;
+  _Streets(this.path, this.colors);
   @override
   void paint(Canvas canvas, Size size) {
-    canvas.drawColor(const Color(0xffe2dfc8), BlendMode.src);
+    canvas.drawColor(colors.surfaceContainer, BlendMode.src);
     final brush = Paint()
-      ..color = Colors.white
+      ..color = colors.surface
       ..strokeWidth = 7
       ..style = PaintingStyle.stroke;
     for (double y = 15; y < size.height; y += 40)
@@ -457,12 +470,12 @@ class _Streets extends CustomPainter {
     canvas.drawPath(
       path,
       brush
-        ..color = basil
+        ..color = colors.secondary
         ..strokeWidth = 8
         ..strokeJoin = StrokeJoin.round,
     );
   }
 
   @override
-  bool shouldRepaint(_Streets old) => false;
+  bool shouldRepaint(_Streets old) => old.colors != colors;
 }
