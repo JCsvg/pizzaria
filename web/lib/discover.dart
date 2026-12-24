@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import 'cantina.dart';
 import 'cart.dart';
 import 'pizza.dart';
+import 'theme.dart';
 
 class Discovery extends StatefulWidget {
   final List<RowData> menu;
@@ -35,15 +35,15 @@ class _Discovery extends State<Discovery> {
               Dismissible(
                 key: ValueKey(item['id']),
                 direction: DismissDirection.horizontal,
-                background: const ColoredBox(
-                  color: basil,
+                background: ColoredBox(
+                  color: Theme.of(context).colorScheme.secondary,
                   child: Align(
                     alignment: Alignment.centerLeft,
                     child: Icon(Icons.add_shopping_cart, color: Colors.white),
                   ),
                 ),
-                secondaryBackground: const ColoredBox(
-                  color: tomato,
+                secondaryBackground: ColoredBox(
+                  color: Theme.of(context).colorScheme.primary,
                   child: Align(
                     alignment: Alignment.centerRight,
                     child: Icon(Icons.close, color: Colors.white),
@@ -56,9 +56,9 @@ class _Discovery extends State<Discovery> {
                       : null,
                 ),
                 child: Material(
-                  color: cream,
+                  color: Theme.of(context).colorScheme.surfaceContainer,
                   clipBehavior: Clip.antiAlias,
-                  borderRadius: BorderRadius.circular(3),
+                  borderRadius: BorderRadius.circular(10),
                   child: InkWell(
                     onTap: () async {
                       final line = await showDialog<Line>(
@@ -77,9 +77,9 @@ class _Discovery extends State<Discovery> {
                               Text(
                                 item['name'],
                                 style: const TextStyle(
-                                  fontSize: 32,
-                                  fontFamily: 'DMSerif',
-                                  color: basil,
+                                  fontSize: 34,
+                                  fontFamily: condensed,
+                                  fontWeight: FontWeight.w800,
                                 ),
                               ),
                               Text(
@@ -89,10 +89,10 @@ class _Discovery extends State<Discovery> {
                               const SizedBox(height: 12),
                               Text(
                                 money(item['price']),
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w800,
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w700,
                                   fontSize: 22,
-                                  color: tomato,
+                                  color: Theme.of(context).colorScheme.primary,
                                 ),
                               ),
                             ],
@@ -103,7 +103,7 @@ class _Discovery extends State<Discovery> {
                   ),
                 ),
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 10),
               Wrap(
                 spacing: 20,
                 children: [

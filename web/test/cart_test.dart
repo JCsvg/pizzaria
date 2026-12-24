@@ -69,7 +69,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Preencha este campo'), findsNWidgets(2));
   });
-  testWidgets('abre a comanda pelo atalho no celular', (tester) async {
+  testWidgets('abre a comanda pelo rodapé no celular', (tester) async {
     tester.view.physicalSize = const Size(360, 800);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -84,15 +84,10 @@ void main() {
     );
     await tester.pumpWidget(MaterialApp(home: Store(client)));
     await tester.pumpAndSettle();
-    await tester.tap(find.textContaining('Montar por'));
+    expect(find.textContaining(r'R$ 46,00'), findsWidgets);
+    await tester.tap(find.text('Pagar'));
     await tester.pumpAndSettle();
-    await tester.tap(find.textContaining('Adicionar ·'));
-    await tester.pumpAndSettle();
-    await tester.pump(const Duration(seconds: 5));
-    await tester.pumpAndSettle();
-    await tester.tap(find.textContaining('Ver comanda'));
-    await tester.pumpAndSettle();
-    expect(find.text('Sua comanda').hitTestable(), findsOneWidget);
-    expect(find.textContaining(r'Ver comanda  ·  R$ 46,00'), findsOneWidget);
+    expect(find.text('Sua comanda'), findsOneWidget);
+    expect(find.text('1 pizza na comanda'), findsOneWidget);
   });
 }

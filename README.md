@@ -8,8 +8,6 @@ Ruby 4.0.10, Rails 8.1, Flutter Web 3.47.4 e PostgreSQL 17.
 
 [![Papa's Pizza · Cardápio e entrega simulada](docs/demo.png)](https://jcsvg.github.io/pizzaria/)
 
-[Tela inicial da versão local](docs/inicio.png)
-
 ## Execução com Docker
 
 Use Docker Compose e OpenSSL. Na raiz do clone, rode uma vez `sh configure` para gerar o arquivo local `.env` com valores aleatórios. O script preserva um arquivo existente.
@@ -29,9 +27,9 @@ A senha inicial dos perfis está em `DEMO_PASSWORD` no arquivo local. Consulte o
 
 ### Monte sua pizza
 
-Clique na foto, no **+** ou em **Montar** na sugestão da casa. Escolha uma borda e marque os ingredientes que quiser. A borda tradicional já está no preço. O botão mostra o total para a quantidade escolhida.
+Toque em **Escolher** em um sabor, e em um segundo para montar meio a meio. Depois escolha o tamanho (Broto, Grande ou Família). Em **Borda e adicionais** dá para mudar a borda e marcar ingredientes; a borda tradicional já está no preço. **Adicionar e montar outra** guarda a pizza na comanda. O rodapé mostra o total e leva ao pagamento.
 
-Uma Margherita de R$ 42,00 com borda de cheddar (R$ 9,00) e bacon (R$ 6,50) custa R$ 57,50. Se quiser outra sem bacon, monte uma segunda pizza. O carrinho agrupa apenas combinações iguais. No celular, toque em **Ver comanda**. O lápis permite editar uma delas.
+Uma Margherita de R$ 42,00 com borda de cheddar (R$ 9,00) e bacon (R$ 6,50) custa R$ 57,50. O carrinho agrupa apenas combinações iguais. Na comanda, o lápis permite editar uma delas.
 
 As opções vêm de [Extra](api/app/models/extra.rb). O carrinho envia apenas os códigos em `extra_ids`. O servidor recusa códigos inválidos, repetidos ou duas bordas e guarda a composição de cada item com os preços da compra. Ao repetir um favorito, o carrinho usa os preços atuais e avisa se uma combinação saiu do cardápio.
 
@@ -74,7 +72,7 @@ O carrinho e o token ficam em memória. Recarregar a página encerra a experiên
 
 <details><summary>Versão para celular</summary>
 
-<img src="docs/mobile.png" width="320" alt="Montagem da pizza em 360 pixels">
+<img src="docs/mobile.png" width="320" alt="Montagem da pizza em 390 pixels">
 
 </details>
 
@@ -102,7 +100,7 @@ Implementação de referência para estudo, desenvolvida com assistência de IA.
 
 ## Fontes e fotografias
 
-[Lobster](web/fonts/OFL-lobster.txt) e [DM Serif Display](web/fonts/OFL-dmserifdisplay.txt) usam a licença SIL Open Font License 1.1.
+[Barlow e Barlow Condensed](web/fonts/OFL-barlow.txt) usam a licença SIL Open Font License 1.1.
 
 Fotos ilustrativas do Pexels, armazenadas em [web/assets](web/assets). Os ingredientes de cada pizza estão na descrição do cardápio.
 

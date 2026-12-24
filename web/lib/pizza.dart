@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'cart.dart';
+import 'theme.dart';
 
 const photos = {
   'Margherita': 31596394,
@@ -10,16 +11,17 @@ const photos = {
   'Napolitana': 6223177,
 };
 
-Widget photo(RowData pizza, {double height = 170}) => ClipRRect(
-  borderRadius: BorderRadius.circular(4),
-  child: Image.asset(
-    "assets/${photos[pizza['name']] ?? 31596394}.jpg",
-    fit: BoxFit.cover,
-    width: double.infinity,
-    height: height,
-    semanticLabel: pizza['name'],
-  ),
-);
+Widget photo(RowData pizza, {double height = 170, double radius = 10}) =>
+    ClipRRect(
+      borderRadius: BorderRadius.circular(radius),
+      child: Image.asset(
+        "assets/${photos[pizza['name']] ?? 31596394}.jpg",
+        fit: BoxFit.cover,
+        width: double.infinity,
+        height: height,
+        semanticLabel: pizza['name'],
+      ),
+    );
 
 class Customize extends StatefulWidget {
   final RowData pizza;
@@ -47,7 +49,6 @@ class _Customize extends State<Customize> {
         .firstOrNull;
     return Dialog(
       insetPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 20),
-      backgroundColor: const Color(0xfffff5dc),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 480, maxHeight: 820),
         child: Padding(
@@ -61,9 +62,9 @@ class _Customize extends State<Customize> {
                     child: Text(
                       widget.pizza['name'],
                       style: const TextStyle(
-                        fontFamily: "DMSerif",
-                        fontSize: 28,
-                        color: Color(0xff154732),
+                        fontFamily: condensed,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 30,
                       ),
                     ),
                   ),

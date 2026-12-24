@@ -13,9 +13,13 @@ flutter:
   assets:
     - assets/
   fonts:
-    - family: Lobster
+    - family: Barlow
       fonts:
-        - asset: fonts/Lobster-Regular.ttf
-    - family: DMSerif
+        - asset: fonts/Barlow-Medium.ttf
+          weight: 500
+        - asset: fonts/Barlow-Bold.ttf
+          weight: 700
+    - family: BarlowCondensed
       fonts:
-        - asset: fonts/DMSerifDisplay-Regular.ttf
+        - asset: fonts/BarlowCondensed-ExtraBold.ttf
+          weight: 800
