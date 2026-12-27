@@ -66,7 +66,9 @@ Exemplo de corpo para `POST /api/v1/orders` com `Authorization: Bearer <token>`.
 
 [Rotas](api/config/routes.rb) · [Autenticação](api/app/controllers/sessions_controller.rb) · [Estados](api/app/models/order.rb) · [Testes da API](api/test/store_test.rb) · [Testes Flutter](web/test/cart_test.dart)
 
-O carrinho e o token ficam em memória. Recarregar a página encerra a experiência local. O envio usa Active Job em memória, adequado para a demonstração. Para produção, use uma fila persistente.
+No modo com API, o carrinho e o token ficam em memória e recarregar a página encerra a sessão. A demonstração do Pages guarda comanda, pedidos e pontos no navegador (chave `papas.demo.v1`). Cada tela tem um endereço próprio, como `#/cozinha`.
+
+Na demonstração, o pedido só anda quando a aba **Cozinha** o coloca no forno e libera para entrega. **Meus pedidos** mostra a etapa e tem **Pedir de novo**. O envio usa Active Job em memória, adequado para a demonstração. Para produção, use uma fila persistente.
 
 ![Borda de cheddar e bacon na Margherita](docs/detalhe.png)
 

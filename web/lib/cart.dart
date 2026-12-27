@@ -12,6 +12,9 @@ class Line {
   final Set<String> ids;
   int quantity;
   Line(this.id, this.ids, this.quantity);
+  factory Line.fromJson(Map json) => Line(json['pizza_id'], {
+    ...List<String>.from(json['extra_ids']),
+  }, json['quantity']);
 
   List<RowData> extras(RowData pizza) =>
       options(pizza).where((o) => ids.contains(o['id'])).toList();

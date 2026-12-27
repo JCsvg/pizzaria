@@ -17,7 +17,9 @@ void main() {
     expect(shop.orders.first.total, 3200);
     expect(shop.points, 1);
     final order = shop.orders.first;
-    order.dispatch();
+    order.advance();
+    expect(order.stage, "No forno");
+    order.advance();
     expect(order.stage, "Saiu para entrega");
     order.done = true;
     expect(order.stage, "Entregue");

@@ -3,12 +3,6 @@ import 'cart.dart';
 import 'pizza.dart';
 import 'theme.dart';
 
-const sizes = [
-  ('broto', 'Broto', '4 fatias'),
-  ('', 'Grande', '8 fatias'),
-  ('familia', 'Família', '12 fatias'),
-];
-
 /// Pizza em montagem: até duas metades, tamanho, borda e adicionais.
 class Draft {
   final List<int> halves = [];
@@ -249,39 +243,7 @@ class HalfBuilder extends StatelessWidget {
           if (hasSizes && !locked)
             Padding(
               padding: const EdgeInsets.only(top: 14, bottom: 12),
-              child: Row(
-                children: [
-                  for (final (id, label, slices) in sizes) ...[
-                    if (id != 'broto') const SizedBox(width: 10),
-                    Expanded(
-                      child: Semantics(
-                        button: true,
-                        selected: draft.size == id,
-                        child: InkWell(
-                          onTap: () => onSize(id),
-                          borderRadius: BorderRadius.circular(10),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(vertical: 9),
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(10),
-                              border: Border.all(
-                                width: 2,
-                                color: draft.size == id
-                                    ? colors.primary
-                                    : colors.surfaceContainer,
-                              ),
-                            ),
-                            child: Text(
-                              '$label\n$slices',
-                              textAlign: TextAlign.center,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
+              child: SizePicker(draft.size, onSize),
             ),
           if (menu.isEmpty) const Text('Cardápio vazio'),
           LayoutBuilder(
