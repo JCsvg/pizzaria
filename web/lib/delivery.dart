@@ -62,30 +62,76 @@ final demoMenu = [
     },
 ];
 
+/// Etapas do pedido. A cozinha avança as duas primeiras, nada sai sozinho.
+const steps = ['Recebido', 'No forno', 'Saiu para entrega', 'Entregue'];
+
 class DemoOrder {
-  final DateTime started = DateTime.now();
   final int total, seconds;
   final List<String> messages = [];
   final List<String> receipt;
+  final List<Line> lines;
   final int zone;
   DateTime? dispatched;
-  bool done = false;
-  DemoOrder(this.total, this.seconds, this.receipt, {this.zone = 4});
-  void dispatch() {
-    dispatched = DateTime.now();
+  bool oven = false, done = false;
+  DemoOrder(
+    this.total,
+    this.seconds,
+    this.receipt, {
+    this.zone = 4,
+    this.lines = const [],
+  });
+  factory DemoOrder.fromJson(Map json) {
+    final order = DemoOrder(
+      json['total'],
+      json['seconds'],
+      List<String>.from(json['receipt']),
+      zone: json['zone'],
+      lines: [for (final l in json['lines']) Line.fromJson(l)],
+    );
+    order.oven = json['oven'];
+    order.done = json['done'];
+    order.dispatched = DateTime.tryParse(json['dispatched'] ?? '');
+    order.messages.addAll(List<String>.from(json['messages']));
+    return order;
+  }
+  RowData get json => {
+    'total': total,
+    'seconds': seconds,
+    'receipt': receipt,
+    'zone': zone,
+    'lines': [for (final l in lines) l.json],
+    'oven': oven,
+    'done': done,
+    'dispatched': dispatched?.toIso8601String(),
+    'messages': messages,
+  };
+
+  /// Da cozinha: primeiro vai ao forno, depois sai. Repetir o toque não
+  /// reinicia o trajeto.
+  void advance() {
+    if (!oven) {
+      oven = true;
+    } else {
+      dispatched ??= DateTime.now();
+    }
   }
 
   double get progress => done
       ? 1
-      : (DateTime.now().difference(dispatched ?? started).inMilliseconds /
-                    1000 -
-                (dispatched == null ? 5 : 0)) /
-            seconds;
-  String get stage => progress < 0
-      ? 'Em preparo'
-      : progress < 1
-      ? 'Saiu para entrega'
-      : 'Entregue';
+      : dispatched == null
+      ? 0
+      : (DateTime.now().difference(dispatched!).inMilliseconds /
+                (seconds * 1000))
+            .clamp(0, 1)
+            .toDouble();
+  int get step => progress >= 1
+      ? 3
+      : dispatched != null
+      ? 2
+      : oven
+      ? 1
+      : 0;
+  String get stage => steps[step];
 }
 
 class DemoShop {
@@ -97,6 +143,43 @@ class DemoShop {
   final impressions = [1, 0], conversions = [0, 0];
   int discount(Cart cart) =>
       redeem && points >= 10 && cart.lines.isNotEmpty ? 1000 : 0;
+  void load(RowData json) {
+    final saved = [for (final o in json['orders']) DemoOrder.fromJson(o)];
+    orders
+      ..clear()
+      ..addAll(saved);
+    sold
+      ..clear()
+      ..addAll(Map<String, int>.from(json['sold']));
+    skipped = json['skipped'];
+    added = json['added'];
+    edited = json['edited'];
+    viewMs = json['viewMs'];
+    traffic = json['traffic'];
+    zone = json['zone'];
+    points = json['points'];
+    variant = json['variant'];
+    redeem = json['redeem'];
+    impressions.setAll(0, List<int>.from(json['impressions']));
+    conversions.setAll(0, List<int>.from(json['conversions']));
+  }
+
+  RowData get json => {
+    'orders': [for (final o in orders.take(50)) o.json],
+    'sold': sold,
+    'skipped': skipped,
+    'added': added,
+    'edited': edited,
+    'viewMs': viewMs,
+    'traffic': traffic,
+    'zone': zone,
+    'points': points,
+    'variant': variant,
+    'redeem': redeem,
+    'impressions': impressions,
+    'conversions': conversions,
+  };
+
   void visit() {
     variant = 1 - variant;
     impressions[variant]++;
@@ -123,7 +206,13 @@ class DemoShop {
     redeem = false;
     orders.insert(
       0,
-      DemoOrder(cart.total(demoMenu) - off, traffic, receipt, zone: zone),
+      DemoOrder(
+        cart.total(demoMenu) - off,
+        traffic,
+        receipt,
+        zone: zone,
+        lines: [for (final l in cart.lines) Line.fromJson(l.json)],
+      ),
     );
     cart.lines.clear();
   }
@@ -165,15 +254,19 @@ class DemoShop {
                       spacing: 10,
                       children: [
                         Text(o.receipt.join('\n')),
-                        if (kitchen && o.progress < 0)
+                        if (kitchen && o.step < 2)
                           FilledButton(
                             onPressed: () {
-                              o.dispatch();
+                              o.advance();
                               refresh();
                             },
-                            child: const Text('Liberar para entrega'),
+                            child: Text(
+                              o.oven
+                                  ? 'Liberar para entrega'
+                                  : 'Colocar no forno',
+                            ),
                           ),
-                        if (!kitchen && o.progress >= 0 && o.progress < 1)
+                        if (!kitchen && o.step == 2)
                           FilledButton(
                             onPressed: () {
                               o.done = true;
@@ -181,7 +274,7 @@ class DemoShop {
                             },
                             child: const Text('Confirmar entrega'),
                           ),
-                        if (!kitchen && o.progress < 0)
+                        if (!kitchen && o.step < 2)
                           const Text('Aguardando a cozinha.'),
                       ],
                     ),
@@ -312,7 +405,14 @@ class DemoShop {
 
 class Tracking extends StatefulWidget {
   final DemoOrder order;
-  const Tracking(this.order, {super.key});
+  final VoidCallback? onChange, onKitchen, onAgain;
+  const Tracking(
+    this.order, {
+    super.key,
+    this.onChange,
+    this.onKitchen,
+    this.onAgain,
+  });
   @override
   State<Tracking> createState() => _Tracking();
 }
@@ -324,7 +424,7 @@ class _Tracking extends State<Tracking> {
   void initState() {
     super.initState();
     timer = Timer.periodic(const Duration(milliseconds: 80), (t) {
-      setState(() {});
+      if (widget.order.dispatched != null) setState(() {});
       if (widget.order.progress >= 1) t.cancel();
     });
   }
@@ -346,6 +446,7 @@ class _Tracking extends State<Tracking> {
       );
       message.clear();
     });
+    widget.onChange?.call();
   }
 
   @override
@@ -364,6 +465,8 @@ class _Tracking extends State<Tracking> {
           ),
         ),
         Text(o.receipt.join('\n')),
+        const SizedBox(height: 12),
+        _Steps(o.step),
         const SizedBox(height: 12),
         ClipRRect(
           borderRadius: BorderRadius.circular(10),
@@ -428,7 +531,28 @@ class _Tracking extends State<Tracking> {
           ),
         ),
         Text(
-          'Trajeto simulado · ${o.seconds ~/ 2} min em ${o.seconds} s · ${((1 - t) * o.seconds).ceil()} s restantes',
+          'Trajeto simulado · ${o.seconds ~/ 2} min em ${o.seconds} s · '
+          '${o.dispatched == null && !o.done ? 'começa quando o pedido sair' : '${((1 - t) * o.seconds).ceil()} s restantes'}',
+        ),
+        Wrap(
+          spacing: 12,
+          runSpacing: 8,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            if (o.step < 2 && widget.onKitchen != null) ...[
+              const Text('A cozinha avança o pedido.'),
+              OutlinedButton(
+                onPressed: widget.onKitchen,
+                child: const Text('Abrir cozinha'),
+              ),
+            ],
+            if (widget.onAgain != null)
+              TextButton.icon(
+                onPressed: widget.onAgain,
+                icon: const Icon(Icons.replay),
+                label: const Text('Pedir de novo'),
+              ),
+          ],
         ),
         const SizedBox(height: 18),
         const Text(
@@ -447,6 +571,51 @@ class _Tracking extends State<Tracking> {
             ),
           ),
         ),
+      ],
+    );
+  }
+}
+
+class _Steps extends StatelessWidget {
+  final int step;
+  const _Steps(this.step);
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (final (i, label) in steps.indexed)
+          Expanded(
+            child: Semantics(
+              selected: i == step,
+              child: Container(
+                padding: const EdgeInsets.only(top: 6, right: 6),
+                decoration: BoxDecoration(
+                  border: Border(
+                    top: BorderSide(
+                      width: 4,
+                      color: i < step || step == 3
+                          ? colors.secondary
+                          : i == step
+                          ? colors.primary
+                          : colors.surfaceContainer,
+                    ),
+                  ),
+                ),
+                child: Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: i == step ? FontWeight.w700 : FontWeight.w500,
+                    color: i <= step
+                        ? colors.onSurface
+                        : colors.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            ),
+          ),
       ],
     );
   }

@@ -2,12 +2,14 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
 import 'cart.dart';
 import 'builder.dart';
 import 'theme.dart';
 import 'pizza.dart';
 import 'discover.dart';
 import 'delivery.dart';
+import 'routes.dart';
 
 const stages = {
   'confirmed': 'Confirmado',
@@ -16,6 +18,9 @@ const stages = {
   'picked_up': 'Retirado',
   'cancelled': 'Cancelado',
 };
+
+/// Onde a demo guarda comanda, pedidos e pontos no navegador.
+const saveKey = 'papas.demo.v1';
 
 const base = String.fromEnvironment(
   'API',
@@ -37,30 +42,49 @@ class _PizzaApp extends State<PizzaApp> {
     'light' => ThemeMode.light,
     _ => ThemeMode.system,
   };
+  late final PageRouter router = PageRouter(
+    (context) => Store(
+      widget.client,
+      route: router.page,
+      onTheme: () => setState(
+        () => mode = Theme.of(context).brightness == Brightness.dark
+            ? ThemeMode.light
+            : ThemeMode.dark,
+      ),
+    ),
+  );
   @override
-  Widget build(BuildContext context) => MaterialApp(
+  void dispose() {
+    router.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => MaterialApp.router(
     title: "Papa's Pizza",
     debugShowCheckedModeBanner: false,
     theme: pizzaTheme(Brightness.light),
     darkTheme: pizzaTheme(Brightness.dark),
     themeMode: mode,
-    home: Builder(
-      builder: (context) => Store(
-        widget.client,
-        onTheme: () => setState(
-          () => mode = Theme.of(context).brightness == Brightness.dark
-              ? ThemeMode.light
-              : ThemeMode.dark,
-        ),
-      ),
-    ),
+    routerDelegate: router,
+    routeInformationParser: PageParser(),
   );
 }
 
 class Store extends StatefulWidget {
   final http.Client client;
   final VoidCallback? onTheme;
-  const Store(this.client, {super.key, this.onTheme});
+  final ValueNotifier<String>? route;
+  final bool isDemo;
+  final Future<SharedPreferences> Function() storage;
+  const Store(
+    this.client, {
+    super.key,
+    this.onTheme,
+    this.route,
+    this.isDemo = demo,
+    this.storage = SharedPreferences.getInstance,
+  });
   @override
   State<Store> createState() => _Store();
 }
@@ -77,23 +101,106 @@ class _Store extends State<Store> {
   Timer? timer;
   bool loading = true, busy = false;
   String? failure;
+  SharedPreferences? memory;
+
+  /// A demo só desenha depois de ler o que o navegador guardou.
+  bool restored = false;
+  bool get demo => widget.isDemo;
   bool get team => ['staff', 'admin'].contains(user?['role']);
   bool get admin => user?['role'] == 'admin';
   @override
   void initState() {
     super.initState();
-    refresh();
-    timer = Timer.periodic(const Duration(seconds: 8), (_) {
-      if (!demo && ['Cozinha', 'Pedidos'].contains(page) && !busy) refresh();
-      if (demo && ['Cozinha', 'Entregador'].contains(page) && mounted)
+    page = allowed(widget.route?.value ?? page);
+    widget.route?.addListener(routed);
+    demo ? restore() : refresh();
+    timer = Timer.periodic(const Duration(seconds: 1), (t) {
+      if (!demo &&
+          t.tick % 8 == 0 &&
+          ['Cozinha', 'Pedidos'].contains(page) &&
+          !busy) {
+        refresh();
+      }
+      if (demo && ['Cozinha', 'Entregador'].contains(page) && mounted) {
         setState(() {});
+      }
     });
   }
 
   @override
   void dispose() {
     timer?.cancel();
+    widget.route?.removeListener(routed);
     super.dispose();
+  }
+
+  /// Um link direto só abre telas que existem neste modo e sem login.
+  String allowed(String target) {
+    final open = demo
+        ? const [
+            'Cardápio',
+            'Pagamento',
+            'Pedidos',
+            'Fidelidade',
+            'Descobrir',
+            'Cozinha',
+            'Entregador',
+            'Indicadores',
+          ]
+        : const ['Cardápio', 'Pagamento', 'Descobrir'];
+    return open.contains(target) ? target : 'Cardápio';
+  }
+
+  /// O navegador mudou o endereço (voltar, avançar ou link direto).
+  void routed() {
+    final target = widget.route!.value;
+    if (target != page) go(target);
+  }
+
+  Future<void> restore() async {
+    try {
+      memory = await widget.storage();
+      final saved = memory!.getString(saveKey);
+      if (saved != null) {
+        final data = jsonDecode(saved);
+        shop.load(data['shop']);
+        final halves = List<int>.from(data['draft']['halves']);
+        draft.clear();
+        draft.halves.addAll(halves.where((id) => id <= demoMenu.length));
+        draft.extras.addAll(List<String>.from(data['draft']['extras']));
+        draft.quantity = data['draft']['quantity'];
+        for (final line in data['cart']) {
+          final restored = Line.fromJson(line);
+          if (cart.available(restored, demoMenu)) cart.add(restored);
+        }
+        seeded = true;
+      }
+    } catch (_) {
+      // Dado antigo ou armazenamento bloqueado: começa do zero.
+    }
+    restored = true;
+    if (mounted) refresh();
+  }
+
+  void save() {
+    memory?.setString(
+      saveKey,
+      jsonEncode({
+        'shop': shop.json,
+        'cart': cart.items,
+        'draft': {
+          'halves': draft.halves,
+          'extras': draft.extras.toList(),
+          'quantity': draft.quantity,
+        },
+      }),
+    );
+  }
+
+  @override
+  void setState(VoidCallback fn) {
+    super.setState(fn);
+    if (demo && restored && !loading) save();
   }
 
   void tell(String s) {
@@ -132,7 +239,14 @@ class _Store extends State<Store> {
   Future<List<RowData>> list(String path) async =>
       List<RowData>.from(await api(path));
   Future<void> refresh() async {
+    // Fora da montagem: o endereço redesenha quem está acima desta tela.
+    if (widget.route != null && widget.route!.value != page) {
+      scheduleMicrotask(() {
+        if (mounted) widget.route!.value = page;
+      });
+    }
     if (demo) {
+      if (!restored) return;
       setState(() {
         menu = demoMenu;
         loading = false;
@@ -188,11 +302,14 @@ class _Store extends State<Store> {
     if (!demo &&
         !['Cardápio', 'Descobrir', 'Pagamento'].contains(target) &&
         user == null) {
+      widget.route?.value = page;
       login();
       return;
     }
     setState(() {
       if (demo && target == 'Cardápio') shop.visit();
+      // Qualquer caminho até a comanda leva junto a pizza que está na tábua.
+      if (target == 'Pagamento') addDraft();
       page = target;
       rows = [];
       loading = true;
@@ -404,6 +521,25 @@ class _Store extends State<Store> {
     );
   }
 
+  /// Copia o pedido para a comanda sem apagar o que já está nela.
+  void orderAgain(DemoOrder order) {
+    var skipped = false;
+    for (final old in order.lines) {
+      final line = Line.fromJson(old.json);
+      if (cart.available(line, menu)) {
+        cart.add(line);
+      } else {
+        skipped = true;
+      }
+    }
+    go('Pagamento');
+    tell(
+      skipped
+          ? 'Combinações indisponíveis foram ignoradas'
+          : 'Pedido copiado para a comanda',
+    );
+  }
+
   List<Widget> delivery(void Function(VoidCallback) update) => [
     if (demo) ...[
       title('Entrega simulada', 22),
@@ -597,10 +733,7 @@ class _Store extends State<Store> {
                     ? confirmOrder
                     : count == 0
                     ? null
-                    : () {
-                        addDraft();
-                        go('Pagamento');
-                      },
+                    : () => go('Pagamento'),
                 child: Text(
                   paying
                       ? demo
@@ -654,6 +787,14 @@ class _Store extends State<Store> {
         TextButton(
           onPressed: () => go(key),
           style: white.copyWith(
+            padding: wide
+                ? null
+                : const WidgetStatePropertyAll(
+                    EdgeInsets.symmetric(horizontal: 8),
+                  ),
+            minimumSize: wide
+                ? null
+                : const WidgetStatePropertyAll(Size(0, 40)),
             textStyle: WidgetStatePropertyAll(
               TextStyle(
                 fontFamily: 'Barlow',
@@ -761,10 +902,7 @@ class _Store extends State<Store> {
                       theme,
                     ],
                   ),
-                  SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(children: [...links, ...account]),
-                  ),
+                  Wrap(children: [...links, ...account]),
                   ?where,
                 ],
               ),
@@ -1043,10 +1181,12 @@ class _Store extends State<Store> {
                               shop.viewMs += ms;
                               if (line == null) {
                                 shop.skipped++;
+                                save();
                                 return;
                               }
                               cart.add(line);
                               shop.added++;
+                              save();
                               tell('Pizza adicionada ao pedido');
                             },
                             () {
@@ -1067,7 +1207,15 @@ class _Store extends State<Store> {
                           for (final order in shop.orders)
                             Padding(
                               padding: const EdgeInsets.only(bottom: 32),
-                              child: Tracking(order, key: ObjectKey(order)),
+                              child: Tracking(
+                                order,
+                                key: ObjectKey(order),
+                                onChange: save,
+                                onKitchen: () => go('Cozinha'),
+                                onAgain: order.lines.isEmpty
+                                    ? null
+                                    : () => orderAgain(order),
+                              ),
                             ),
                         ] else if (page == 'Fidelidade') ...[
                           title('${shop.points} pontos', 64),

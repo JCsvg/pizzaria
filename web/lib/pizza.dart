@@ -23,6 +23,53 @@ Widget photo(RowData pizza, {double height = 170, double radius = 10}) =>
       ),
     );
 
+const sizes = [
+  ('broto', 'Broto', '4 fatias'),
+  ('', 'Grande', '8 fatias'),
+  ('familia', 'Família', '12 fatias'),
+];
+
+class SizePicker extends StatelessWidget {
+  final String selected;
+  final void Function(String) onPick;
+  const SizePicker(this.selected, this.onPick, {super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Row(
+      children: [
+        for (final (id, label, slices) in sizes) ...[
+          if (id != 'broto') const SizedBox(width: 10),
+          Expanded(
+            child: Semantics(
+              button: true,
+              selected: selected == id,
+              child: InkWell(
+                onTap: () => onPick(id),
+                borderRadius: BorderRadius.circular(10),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(vertical: 9),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      width: 2,
+                      color: selected == id
+                          ? colors.primary
+                          : colors.surfaceContainer,
+                    ),
+                  ),
+                  child: Text('$label\n$slices', textAlign: TextAlign.center),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
 class Customize extends StatefulWidget {
   final RowData pizza;
   final Line? initial;
@@ -159,6 +206,21 @@ class _Customize extends State<Customize> {
                           "${widget.pizza['description']} · ${money(widget.pizza['price'])}",
                         ),
                       ),
+                      if (all.any((o) => o['group'] == 'size'))
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 12),
+                          child: SizePicker(
+                            line.ids.contains('broto')
+                                ? 'broto'
+                                : line.ids.contains('familia')
+                                ? 'familia'
+                                : '',
+                            (id) => setState(() {
+                              line.ids.removeAll(['broto', 'familia']);
+                              if (id.isNotEmpty) line.ids.add(id);
+                            }),
+                          ),
+                        ),
                       const Text(
                         'Borda',
                         style: TextStyle(
